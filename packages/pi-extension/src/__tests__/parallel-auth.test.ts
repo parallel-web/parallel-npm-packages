@@ -7,11 +7,22 @@ import type { Provider } from '@earendil-works/pi-ai';
 
 const mocks = vi.hoisted(() => ({
   runParallelOAuth: vi.fn(),
+  refreshParallelOAuth: vi.fn(),
 }));
 
 vi.mock('@parallel-web/oauth', () => ({
-  loginWithParallel: mocks.runParallelOAuth,
+  loginWithParallelServiceKeys: mocks.runParallelOAuth,
+  refreshParallelServiceKeys: mocks.refreshParallelOAuth,
 }));
+
+const tokens = {
+  access: 'access-token',
+  refresh: 'refresh-token',
+  expires: 1234,
+  clientId: 'pi-client',
+  platformOrigin: 'https://platform.parallel.ai',
+};
+const resource = 'https://api.parallel.ai';
 
 function registerProvider(): Provider {
   const pi = { registerProvider: vi.fn() };
@@ -31,7 +42,7 @@ function createAuthContext(env: Record<string, string> = {}) {
 
 function createInteraction(
   overrides: Record<string, unknown> = {}
-): Parameters<NonNullable<Provider['auth']['apiKey']>['login']>[0] {
+): Parameters<NonNullable<Provider['auth']['oauth']>['login']>[0] {
   return {
     signal: new AbortController().signal,
     notify: vi.fn(),
@@ -63,7 +74,8 @@ describe('parallel-auth', () => {
     expect(provider.name).toBe('Parallel');
     expect(provider.getModels()).toEqual([]);
     expect(provider.auth.apiKey).toBeDefined();
-    expect(provider.auth.oauth).toBeUndefined();
+    expect(provider.auth.apiKey?.login).toBeUndefined();
+    expect(provider.auth.oauth).toBeDefined();
   });
 
   it('resolves the credential Pi has stored', async () => {
@@ -115,22 +127,23 @@ describe('parallel-auth', () => {
     });
   });
 
-  it('delegates browser opening to Pi and returns an api_key credential', async () => {
+  it('delegates browser opening to Pi and returns an OAuth credential', async () => {
     mocks.runParallelOAuth.mockImplementation(async (options) => {
       options.onAuthUrl('https://platform.parallel.ai/oauth', false);
-      return { apiKey: 'fresh-key' };
+      return tokens;
     });
 
     const provider = registerProvider();
     const interaction = createInteraction();
 
-    await expect(provider.auth.apiKey?.login?.(interaction)).resolves.toEqual({
-      type: 'api_key',
-      key: 'fresh-key',
+    await expect(provider.auth.oauth?.login(interaction)).resolves.toEqual({
+      type: 'oauth',
+      ...tokens,
+      resource,
     });
 
     expect(mocks.runParallelOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({ openBrowser: false })
+      expect.objectContaining({ openBrowser: false, resource })
     );
     expect(interaction.notify).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -145,7 +158,7 @@ describe('parallel-auth', () => {
       const pasted = await options.promptForCallback(
         'https://platform.parallel.ai/oauth'
       );
-      return { apiKey: `key-from-${pasted}` };
+      return { ...tokens, access: `token-from-${pasted}` };
     });
 
     const provider = registerProvider();
@@ -153,9 +166,11 @@ describe('parallel-auth', () => {
       prompt: vi.fn().mockResolvedValue('callback-url'),
     });
 
-    await expect(provider.auth.apiKey?.login?.(interaction)).resolves.toEqual({
-      type: 'api_key',
-      key: 'key-from-callback-url',
+    await expect(provider.auth.oauth?.login(interaction)).resolves.toEqual({
+      ...tokens,
+      type: 'oauth',
+      access: 'token-from-callback-url',
+      resource,
     });
     expect(interaction.prompt).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'manual_code' })
@@ -176,9 +191,52 @@ describe('parallel-auth', () => {
       prompt: vi.fn().mockRejectedValue(new Error('cancelled')),
     });
 
-    await expect(provider.auth.apiKey?.login?.(interaction)).rejects.toThrow(
+    await expect(provider.auth.oauth?.login(interaction)).rejects.toThrow(
       'Parallel login cancelled'
     );
+  });
+
+  it('returns rotated OAuth credentials to Pi and resolves the new access token', async () => {
+    const provider = registerProvider();
+    const signal = new AbortController().signal;
+    const rotated = {
+      ...tokens,
+      access: 'next-access',
+      refresh: 'next-refresh',
+      expires: 2345,
+    };
+    mocks.refreshParallelOAuth.mockResolvedValue(rotated);
+
+    const refreshed = await provider.auth.oauth?.refresh(
+      { ...tokens, type: 'oauth', resource },
+      signal
+    );
+
+    expect(mocks.refreshParallelOAuth).toHaveBeenCalledWith(
+      {
+        clientId: tokens.clientId,
+        platformOrigin: tokens.platformOrigin,
+        refresh: tokens.refresh,
+      },
+      signal
+    );
+    expect(refreshed).toEqual({ ...rotated, type: 'oauth', resource });
+    await expect(
+      provider.auth.oauth?.toAuth({ ...rotated, type: 'oauth', resource })
+    ).resolves.toEqual({
+      apiKey: 'next-access',
+    });
+  });
+
+  it('does not send OAuth access tokens to a different API origin', async () => {
+    const provider = registerProvider();
+    await expect(
+      provider.auth.oauth?.toAuth({
+        ...tokens,
+        type: 'oauth',
+        resource: 'https://api.scl124ai.com',
+      })
+    ).rejects.toThrow('different API origin');
   });
 
   it('reads the resolved key back through the model registry', async () => {

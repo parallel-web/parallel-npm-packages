@@ -3,7 +3,6 @@ import { version } from '../../package.json';
 import {
   PARALLEL_RESPONSES_MAX_INPUT_CHARS,
   PARALLEL_RESPONSES_TIMEOUT_MS,
-  PARALLEL_RESPONSES_URL,
   runParallelResearch,
   type ResearchInput,
 } from '../parallel-responses.js';
@@ -65,7 +64,7 @@ describe('Parallel research request', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(PARALLEL_RESPONSES_URL);
+    expect(url).toBe('https://api.parallel.ai/v1/responses');
     expect(init).toMatchObject({
       method: 'POST',
       redirect: 'error',

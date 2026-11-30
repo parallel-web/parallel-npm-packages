@@ -27,7 +27,8 @@ vi.mock('../parallel-auth.js', () => ({
   registerParallelAuthProvider: mocks.registerParallelAuthProvider,
 }));
 
-vi.mock('../parallel-client.js', () => ({
+vi.mock('../parallel-client.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../parallel-client.js')>()),
   runParallelSearch: mocks.runParallelSearch,
   runParallelExtract: mocks.runParallelExtract,
   isParallelAuthenticationError: mocks.isParallelAuthenticationError,

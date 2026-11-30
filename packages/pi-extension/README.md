@@ -14,9 +14,9 @@ pi install npm:@parallel-web/pi-extension
 - Registers `web_fetch`
 - Registers `web_research` for synthesized answers with sources through the
   Responses API
-- Registers a `parallel` auth provider, so Pi's own `/login parallel` runs the
-  Parallel browser OAuth flow and stores the API key in Pi's auth store
-  (`auth.json`) alongside every other provider credential
+- Registers a `parallel` auth provider. Choose **Sign in with an account** in
+  Pi's `/login parallel` menu to run browser OAuth and store refreshable
+  credentials in Pi's auth store (`auth.json`).
 - Adds a `parallel-login` command that reports current auth status
 
 Auth resolution order (owned by Pi, not the extension):
@@ -180,8 +180,9 @@ Inside Pi, run:
 /login parallel
 ```
 
-That opens the browser for Parallel OAuth. On success, Pi stores the API key in
-its auth store under `parallel`. Run `/parallel-login` to see the current status,
+Choose **Sign in with an account** to open the browser for Parallel OAuth. On success, Pi stores access and
+refresh tokens under `parallel` and refreshes the access token when it expires.
+Previously stored API keys still work. Run `/parallel-login` to see the current status,
 and run `/logout` and select Parallel to remove the stored credential.
 
 ### Use Environment Variable Instead
@@ -202,7 +203,9 @@ export PARALLEL_PLATFORM_URL=https://your-platform-host
 pi --no-extensions --no-skills -e ./packages/pi-extension/dist/index.js
 ```
 
-This changes the browser login endpoints used by `/login parallel`.
+This changes the browser login endpoints used by `/login parallel`. Set
+`PARALLEL_BASE_URL` to that platform's product API origin if it differs from
+`https://api.parallel.ai`.
 
 ## Quick Smoke Test
 
@@ -235,7 +238,8 @@ pnpm --filter @parallel-web/pi-extension typecheck
 - Search and extract requests reuse a generated `session_id` for the life of the current Pi session.
 - The login flow tries to open your browser automatically.
 - If automatic callback capture does not complete, the login dialog asks you to paste the callback URL.
-- Credential storage is entirely Pi's; the extension only reads the resolved key
+- Pi handles credential storage and calls the extension to refresh OAuth tokens.
+  The tools read the resolved credential
   through `ctx.modelRegistry.getApiKeyForProvider("parallel")`.
 - Research requests do not reuse the Search/Extract `session_id`.
 - Skill suppression inside the extension is prompt-level only. If you want a clean dogfooding session without your usual skills list, start Pi with `--no-skills`.

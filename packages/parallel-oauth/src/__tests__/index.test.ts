@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { get } from 'node:http';
 import { connect, type Socket } from 'node:net';
-import { loginWithParallel } from '../index.js';
+import {
+  loginWithParallel,
+  loginWithParallelServiceKeys,
+  refreshParallelServiceKeys,
+} from '../index.js';
 
 const PLATFORM_ORIGIN = 'https://example.test';
 
@@ -64,6 +68,95 @@ async function login(
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('Service Keys OAuth', () => {
+  const resource = 'https://api.parallel.ai';
+  const tokenPayload = {
+    access_token: 'access-token',
+    refresh_token: 'refresh-token',
+    expires_in: 600,
+  };
+
+  it('registers the loopback redirect and exchanges a PKCE code for product API tokens', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ client_id: 'pi-client' }))
+      .mockResolvedValueOnce(Response.json(tokenPayload));
+    vi.stubGlobal('fetch', fetchMock);
+    let authUrl: URL | undefined;
+    const start = Date.now();
+
+    const result = await loginWithParallelServiceKeys({
+      platformOrigin: PLATFORM_ORIGIN,
+      openBrowser: false,
+      clientName: 'Parallel for Pi',
+      resource,
+      onAuthUrl: (url) => {
+        authUrl = new URL(url);
+        void hitCallback(
+          `${authUrl.searchParams.get('redirect_uri')}?code=abc&state=${authUrl.searchParams.get('state')}`
+        );
+      },
+    });
+
+    expect(authUrl?.pathname).toBe('/getServiceKeys/authorize');
+    const authorize = authUrl!.searchParams;
+    expect(authorize.get('client_id')).toBe('pi-client');
+    expect(authorize.get('scope')).toBe('*');
+    expect(authorize.get('resource')).toBe(resource);
+    const [[registerUrl, registration], [tokenUrl, exchange]] =
+      fetchMock.mock.calls;
+    expect(registerUrl).toBe(`${PLATFORM_ORIGIN}/getServiceKeys/register`);
+    expect(JSON.parse(registration?.body as string)).toEqual({
+      client_name: 'Parallel for Pi',
+      redirect_uris: [authorize.get('redirect_uri')],
+      grant_types: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_method: 'none',
+    });
+    expect(tokenUrl).toBe(`${PLATFORM_ORIGIN}/getServiceKeys/token`);
+    const params = exchange?.body as URLSearchParams;
+    expect(Object.fromEntries(params)).toMatchObject({
+      grant_type: 'authorization_code',
+      code: 'abc',
+      client_id: 'pi-client',
+      redirect_uri: authorize.get('redirect_uri'),
+      resource,
+    });
+    expect(authorize.get('code_challenge')).toBe(
+      toBase64Url(
+        createHash('sha256').update(params.get('code_verifier')!).digest()
+      )
+    );
+    expect(result).toMatchObject({
+      access: 'access-token',
+      refresh: 'refresh-token',
+      platformOrigin: PLATFORM_ORIGIN,
+      clientId: 'pi-client',
+    });
+    expect(result.expires).toBeGreaterThanOrEqual(start + 600_000);
+    expect(result.expires).toBeLessThanOrEqual(Date.now() + 600_000);
+  });
+
+  it('refreshes with the issuing platform and returns the rotated refresh token', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json(tokenPayload));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await refreshParallelServiceKeys({
+      platformOrigin: PLATFORM_ORIGIN,
+      clientId: 'pi-client',
+      refresh: 'previous-refresh-token',
+    });
+    const [[url, request]] = fetchMock.mock.calls;
+    expect(url).toBe(`${PLATFORM_ORIGIN}/getServiceKeys/token`);
+    expect(Object.fromEntries(request?.body as URLSearchParams)).toEqual({
+      grant_type: 'refresh_token',
+      client_id: 'pi-client',
+      refresh_token: 'previous-refresh-token',
+    });
+    expect(result.refresh).toBe('refresh-token');
+  });
 });
 
 describe('loginWithParallel', () => {
