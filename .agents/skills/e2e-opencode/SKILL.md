@@ -8,13 +8,17 @@ description: "Run the live OpenCode v2 e2e test for @parallel-web/opencode-plugi
 The test is `packages/opencode-plugin/e2e/opencode.e2e.ts`. It runs in a
 fresh temporary HOME, so it never touches your own OpenCode login.
 
-It checks three things:
+It checks four things:
 
 1. The `opencode` CLI on PATH is v2.
 2. `opencode auth login parallel` completes and stores the login.
 3. A model run calls `parallel-search` and `parallel-fetch`, and both return
    live Parallel results. In OAuth mode `PARALLEL_API_KEY` is removed from the
    environment, so the stored login must work.
+4. OAuth mode only: after it sets the stored token's `expires` in the past,
+   `parallel-search` still works, the access token changed, and the rotated
+   refresh token was saved. OpenCode v2 keeps the login in the `credential`
+   table of `$XDG_DATA_HOME/opencode/opencode.db`.
 
 ## Requirements
 
@@ -35,8 +39,8 @@ From `packages/opencode-plugin`:
 pnpm test:e2e
 ```
 
-This builds the plugin, then runs the test. A pass takes about 30 seconds and
-ends with `Tests  3 passed (3)`.
+This builds the plugin, then runs the test. A pass takes about 40 seconds and
+ends with `Tests  4 passed (4)`.
 
 Options:
 

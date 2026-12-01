@@ -1,10 +1,12 @@
 /**
  * Live e2e: loads this package into a real OpenCode v2 CLI, logs in through
- * Parallel OAuth, and runs one Search and one Extract call. See
+ * Parallel OAuth, runs one Search and one Extract call, then forces a token
+ * refresh. See
  * .agents/skills/e2e-opencode/SKILL.md for how to run it.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -138,34 +140,9 @@ describe('OpenCode v2 live e2e', () => {
   });
 
   it('calls parallel-search and parallel-fetch through the model', () => {
-    const result = run([
-      'run',
-      '--archived',
-      '--auto',
-      '--format',
-      'json',
-      '-m',
-      model,
-      "Call the parallel-search tool once with objective 'Parallel Web Systems company' and search_queries ['Parallel Web Systems']. Then call parallel-fetch once with urls ['https://parallel.ai']. Then reply DONE.",
-    ]);
-    const events = result.stdout
-      .split('\n')
-      .filter((line) => line.startsWith('{'))
-      .map((line) => JSON.parse(line) as ToolEvent);
-    const tool = (name: string) => {
-      const event = events.find(
-        (item) => item.type === 'tool_use' && item.part.tool === name
-      );
-      expect(
-        event,
-        `${name} call\n${result.stdout}\n${result.stderr}`
-      ).toBeDefined();
-      expect(event!.part.state?.status, JSON.stringify(event!.part.state)).toBe(
-        'completed'
-      );
-      // OpenCode may truncate long tool output, so match fields instead of parsing.
-      return event!.part.state!.output!;
-    };
+    const tool = runTools(
+      "Call the parallel-search tool once with objective 'Parallel Web Systems company' and search_queries ['Parallel Web Systems']. Then call parallel-fetch once with urls ['https://parallel.ai']. Then reply DONE."
+    );
 
     const search = tool('parallel-search');
     expect(search).toMatch(/"search_id": "search_\w+"/);
@@ -175,4 +152,107 @@ describe('OpenCode v2 live e2e', () => {
     expect(extract).toMatch(/"extract_id": "extract_\w+"/);
     expect(extract).toContain('"url": "https://parallel.ai');
   });
+
+  it.skipIf(authMode !== 'oauth')(
+    'refreshes an expired login and saves the rotated tokens',
+    () => {
+      const before = readCredential();
+      writeCredential({ ...before, expires: 1 });
+
+      const tool = runTools(
+        "Call the parallel-search tool once with objective 'Parallel Web Systems' and search_queries ['Parallel Web Systems API']. Then reply DONE."
+      );
+      expect(tool('parallel-search')).toMatch(/"search_id": "search_\w+"/);
+
+      const after = readCredential();
+      expect(after.access, 'access token after refresh').not.toBe(
+        before.access
+      );
+      expect(after.refresh, 'rotated refresh token').not.toBe(before.refresh);
+      expect(after.expires).toBeGreaterThan(Date.now());
+    }
+  );
 });
+
+function runTools(prompt: string) {
+  const result = run([
+    'run',
+    '--archived',
+    '--auto',
+    '--format',
+    'json',
+    '-m',
+    model,
+    prompt,
+  ]);
+  const events = result.stdout
+    .split('\n')
+    .filter((line) => line.startsWith('{'))
+    .map((line) => JSON.parse(line) as ToolEvent);
+  return (name: string) => {
+    const event = events.find(
+      (item) => item.type === 'tool_use' && item.part.tool === name
+    );
+    expect(
+      event,
+      `${name} call\n${result.stdout}\n${result.stderr}`
+    ).toBeDefined();
+    expect(event!.part.state?.status, JSON.stringify(event!.part.state)).toBe(
+      'completed'
+    );
+    // OpenCode may truncate long tool output, so match fields instead of parsing.
+    return event!.part.state!.output!;
+  };
+}
+
+type StoredOAuth = {
+  access: string;
+  refresh: string;
+  expires: number;
+  [key: string]: unknown;
+};
+
+type Database = {
+  prepare(sql: string): {
+    all(...params: unknown[]): unknown[];
+    run(...params: unknown[]): unknown;
+  };
+  close(): void;
+};
+
+// OpenCode v2 keeps credentials in the `credential` table of its SQLite store.
+// Vite cannot resolve `node:sqlite`, so it is loaded with require.
+function credentialStore(): Database {
+  const sqlite = createRequire(import.meta.url)('node:sqlite') as {
+    DatabaseSync: new (path: string) => Database;
+  };
+  return new sqlite.DatabaseSync(
+    join(env.XDG_DATA_HOME!, 'opencode', 'opencode.db')
+  );
+}
+
+function readCredential(): StoredOAuth {
+  const db = credentialStore();
+  try {
+    const rows = db
+      .prepare(
+        "SELECT value FROM credential WHERE integration_id = 'parallel' AND active = 1"
+      )
+      .all() as { value: string }[];
+    expect(rows).toHaveLength(1);
+    return JSON.parse(rows[0]!.value);
+  } finally {
+    db.close();
+  }
+}
+
+function writeCredential(value: StoredOAuth) {
+  const db = credentialStore();
+  try {
+    db.prepare(
+      "UPDATE credential SET value = ? WHERE integration_id = 'parallel' AND active = 1"
+    ).run(JSON.stringify(value));
+  } finally {
+    db.close();
+  }
+}
