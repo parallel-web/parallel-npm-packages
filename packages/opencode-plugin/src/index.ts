@@ -10,45 +10,96 @@
  *
  * Authentication:
  * - Set PARALLEL_API_KEY environment variable, OR
- * - Run `opencode auth` and select "Parallel" to sign in via browser OAuth
- *   or paste an API key.
+ * - Run `opencode auth login` and select "Parallel" to sign in via browser OAuth.
  */
 
-import type { Plugin, PluginModule } from '@opencode-ai/plugin';
-import { loginWithParallel } from '@parallel-web/oauth';
+import type { AuthHook, Plugin, PluginModule } from '@opencode-ai/plugin';
+import {
+  loginWithParallelServiceKeys,
+  refreshParallelServiceKeys,
+} from '@parallel-web/oauth';
 import { createParallelSearchTool } from './tools/parallel-search.js';
 import { createParallelFetchTool } from './tools/parallel-fetch.js';
 
-export const ParallelWebPlugin: Plugin = async (_ctx) => {
-  let storedApiKey: string | undefined;
+const provider = 'Parallel';
 
-  const getApiKey = (): string | undefined => {
-    if (process.env['PARALLEL_API_KEY']) {
-      return process.env['PARALLEL_API_KEY'];
+function getResource() {
+  return new URL(process.env.PARALLEL_BASE_URL || 'https://api.parallel.ai')
+    .origin;
+}
+
+function matchesAudience(access: string, resource: string): boolean {
+  try {
+    const payload = access.split('.')[1];
+    if (!payload) return false;
+    // Only used to avoid sending a token to the wrong API. The API verifies it.
+    const { aud } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return aud === resource;
+  } catch {
+    return false;
+  }
+}
+
+export const ParallelWebPlugin: Plugin = async (ctx) => {
+  let readAuth: Parameters<NonNullable<AuthHook['loader']>>[0] | undefined;
+  let resolvingToken: Promise<string | undefined> | undefined;
+
+  const resolveOAuthToken = async () => {
+    const auth = await readAuth?.();
+    if (auth?.type !== 'oauth' || !auth.enterpriseUrl) return;
+    const resource = getResource();
+    if (!matchesAudience(auth.access, resource)) return;
+    if (auth.expires > Date.now()) return auth.access;
+
+    const { access, refresh, expires } = await refreshParallelServiceKeys({
+      platformOrigin: auth.enterpriseUrl,
+      refresh: auth.refresh,
+    });
+    await ctx.client.auth.set({
+      path: { id: provider },
+      body: { ...auth, access, refresh, expires },
+      throwOnError: true,
+    });
+    return matchesAudience(access, resource) ? access : undefined;
+  };
+
+  const getApiKey = async () => {
+    const envKey = process.env.PARALLEL_API_KEY;
+    if (envKey) return envKey;
+
+    // Concurrent tool calls must not spend the same rotating refresh token.
+    resolvingToken ??= resolveOAuthToken().finally(() => {
+      resolvingToken = undefined;
+    });
+    try {
+      return await resolvingToken;
+    } catch {
+      throw new Error(
+        'Parallel OAuth failed. Run `opencode auth login` and select Parallel, or set PARALLEL_API_KEY.'
+      );
     }
-    return storedApiKey;
   };
 
   return {
-    // "Parallel" is registered as an auth provider only to capture an API key
+    // "Parallel" is registered as an auth provider only to obtain credentials
     // for the parallel-search / parallel-fetch tools — it is not a chat/model
-    // provider. Once a key is stored, OpenCode enumerates it in Provider.list;
+    // provider. Once a credential is stored, OpenCode enumerates it in Provider.list;
     // with no provider definition it tries to build a model client for an
     // unknown provider and crashes (`JSON Parse error: Unexpected identifier
     // "undefined"`). Declaring it here as a valid, model-less provider lets
     // Provider.list succeed and keeps the auth loader (below) running so our
-    // tools can read the stored key. An empty `models` map keeps it out of the
+    // tools can read the credential. An empty `models` map keeps it out of the
     // model picker.
     config: async (config) => {
       config.provider = config.provider ?? {};
-      config.provider['Parallel'] = config.provider['Parallel'] ?? {
-        name: 'Parallel',
+      config.provider[provider] = config.provider[provider] ?? {
+        name: provider,
         models: {},
       };
     },
 
     auth: {
-      provider: 'Parallel',
+      provider,
       methods: [
         {
           type: 'oauth' as const,
@@ -62,14 +113,16 @@ export const ParallelWebPlugin: Plugin = async (_ctx) => {
               resolveAuthUrl = resolve;
             });
 
-            const loginPromise = loginWithParallel({
+            const loginPromise = loginWithParallelServiceKeys({
+              clientName: 'Parallel for OpenCode',
+              resource: getResource(),
               openBrowser: true,
               onAuthUrl: (url) => resolveAuthUrl(url),
             });
-            // Don't leave the flow's rejection unhandled while we await the URL.
-            loginPromise.catch(() => {});
-
-            const url = await authUrlReady;
+            const url = await Promise.race([
+              authUrlReady,
+              loginPromise.then(() => authUrlReady),
+            ]);
 
             return {
               url,
@@ -78,8 +131,15 @@ export const ParallelWebPlugin: Plugin = async (_ctx) => {
               method: 'auto' as const,
               async callback() {
                 try {
-                  const { apiKey } = await loginPromise;
-                  return { type: 'success' as const, key: apiKey };
+                  const { access, refresh, expires, platformOrigin } =
+                    await loginPromise;
+                  return {
+                    type: 'success' as const,
+                    access,
+                    refresh,
+                    expires,
+                    enterpriseUrl: platformOrigin,
+                  };
                 } catch {
                   return { type: 'failed' as const };
                 }
@@ -87,28 +147,9 @@ export const ParallelWebPlugin: Plugin = async (_ctx) => {
             };
           },
         },
-        {
-          // A bare `type: 'api'` method: OpenCode shows its own single
-          // "Enter your API key" prompt and stores the entered key. Don't add
-          // a custom `prompts` entry for the key here — that produces a second,
-          // duplicate prompt.
-          type: 'api' as const,
-          label: 'Enter API Key manually',
-        },
       ],
       async loader(auth) {
-        try {
-          const authData = await auth();
-          if (
-            authData &&
-            'key' in authData &&
-            typeof authData.key === 'string'
-          ) {
-            storedApiKey = authData.key;
-          }
-        } catch {
-          // No stored auth
-        }
+        readAuth = auth;
         return {};
       },
     },

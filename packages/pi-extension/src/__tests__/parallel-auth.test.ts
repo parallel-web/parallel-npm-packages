@@ -19,7 +19,6 @@ const tokens = {
   access: 'access-token',
   refresh: 'refresh-token',
   expires: 1234,
-  clientId: 'pi-client',
   platformOrigin: 'https://platform.parallel.ai',
 };
 const resource = 'https://api.parallel.ai';
@@ -78,7 +77,7 @@ describe('parallel-auth', () => {
     expect(provider.auth.oauth).toBeDefined();
   });
 
-  it('resolves the credential Pi has stored', async () => {
+  it('ignores a legacy API key Pi has stored', async () => {
     const provider = registerProvider();
 
     await expect(
@@ -86,10 +85,7 @@ describe('parallel-auth', () => {
         ...createAuthContext(),
         credential: { type: 'api_key', key: 'stored-key' },
       })
-    ).resolves.toEqual({
-      auth: { apiKey: 'stored-key' },
-      source: 'stored credential',
-    });
+    ).resolves.toBeUndefined();
   });
 
   it('falls back to PARALLEL_API_KEY when nothing is stored', async () => {
@@ -113,7 +109,7 @@ describe('parallel-auth', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('prefers the stored credential over the env var', async () => {
+  it('uses the env var instead of a legacy stored API key', async () => {
     const provider = registerProvider();
 
     await expect(
@@ -122,8 +118,8 @@ describe('parallel-auth', () => {
         credential: { type: 'api_key', key: 'stored-key' },
       })
     ).resolves.toEqual({
-      auth: { apiKey: 'stored-key' },
-      source: 'stored credential',
+      auth: { apiKey: 'env-key' },
+      source: 'PARALLEL_API_KEY',
     });
   });
 
@@ -214,7 +210,6 @@ describe('parallel-auth', () => {
 
     expect(mocks.refreshParallelOAuth).toHaveBeenCalledWith(
       {
-        clientId: tokens.clientId,
         platformOrigin: tokens.platformOrigin,
         refresh: tokens.refresh,
       },

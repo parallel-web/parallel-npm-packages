@@ -25,9 +25,9 @@ OpenCode plugin that adds `parallel-search` and `parallel-fetch` tools powered b
 
 1. Run `opencode auth login`
 2. Select **"Parallel"** → **"Login with Parallel (browser)"**
-3. Complete authorization in your browser; the plugin stores the resulting API key in OpenCode's auth store.
+3. Complete authorization in your browser. OpenCode stores the OAuth credentials, and the plugin refreshes the access token when it expires.
 
-Or pick **"Enter API Key manually"** to paste a key from [platform.parallel.ai](https://platform.parallel.ai).
+Old API keys stored by OpenCode are ignored. Sign in again or set `PARALLEL_API_KEY`.
 
 **Option B: Environment variable**
 

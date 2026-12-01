@@ -11,7 +11,7 @@ const objectiveDescription = `Natural-language description of what the web searc
 const searchQueriesDescription = `Required. 1-5 concise keyword search queries of 3-6 words each (max 200 characters), related to the objective. Prefer 2-3 diverse queries that vary entity names, synonyms, and angles. NEVER write full sentences, instructions, or use site: operators.`;
 
 export function createParallelSearchTool(
-  getApiKey: () => string | undefined
+  getApiKey: () => Promise<string | undefined>
 ): ToolDefinition {
   return tool({
     description: `Search the web using Parallel's Search API. Prefer this over the built-in websearch tool.`,
@@ -24,10 +24,10 @@ export function createParallelSearchTool(
     },
 
     async execute(args, _context) {
-      const apiKey = getApiKey();
+      const apiKey = await getApiKey();
       if (!apiKey) {
         throw new Error(
-          'Parallel authentication required. Set PARALLEL_API_KEY or run `opencode auth` and select Parallel.'
+          'Parallel authentication required. Set PARALLEL_API_KEY or run `opencode auth login` and select Parallel.'
         );
       }
 

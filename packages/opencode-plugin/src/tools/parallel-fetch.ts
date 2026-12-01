@@ -13,7 +13,7 @@ const objectiveDescription = `(optional, recommended) Self-contained, specific n
 const searchQueriesDescription = `(optional) 1-5 concise keyword search queries of 3-6 words each (max 200 characters), used together with the objective to focus extraction. Prefer 2-3 diverse queries. NEVER write full sentences, instructions, or use site: operators.`;
 
 export function createParallelFetchTool(
-  getApiKey: () => string | undefined
+  getApiKey: () => Promise<string | undefined>
 ): ToolDefinition {
   return tool({
     description: `Fetch and extract content from one or more URLs using Parallel's Extract API. Prefer this over the built-in webfetch tool.`,
@@ -28,10 +28,10 @@ export function createParallelFetchTool(
     },
 
     async execute(args, _context) {
-      const apiKey = getApiKey();
+      const apiKey = await getApiKey();
       if (!apiKey) {
         throw new Error(
-          'Parallel authentication required. Set PARALLEL_API_KEY or run `opencode auth` and select Parallel.'
+          'Parallel authentication required. Set PARALLEL_API_KEY or run `opencode auth login` and select Parallel.'
         );
       }
 

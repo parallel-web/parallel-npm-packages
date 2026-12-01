@@ -21,7 +21,7 @@ pi install npm:@parallel-web/pi-extension
 
 Auth resolution order (owned by Pi, not the extension):
 
-1. The credential Pi stored for provider `parallel`
+1. The OAuth credential Pi stored for provider `parallel`
 2. `PARALLEL_API_KEY`
 
 Run `/parallel-login` inside Pi to check whether Parallel is configured. To
@@ -182,8 +182,8 @@ Inside Pi, run:
 
 Choose **Sign in with an account** to open the browser for Parallel OAuth. On success, Pi stores access and
 refresh tokens under `parallel` and refreshes the access token when it expires.
-Previously stored API keys still work. Run `/parallel-login` to see the current status,
-and run `/logout` and select Parallel to remove the stored credential.
+Old API keys stored by Pi are ignored. Sign in again or set `PARALLEL_API_KEY`.
+Run `/parallel-login` to see the current status, or `/logout` to remove the stored credential.
 
 ### Use Environment Variable Instead
 

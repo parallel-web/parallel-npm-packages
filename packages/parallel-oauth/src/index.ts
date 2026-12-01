@@ -13,6 +13,9 @@ const DEFAULT_CALLBACK_TIMEOUT_MS = 120_000;
 const LOOPBACK_HOST = '127.0.0.1';
 
 export interface LoginWithParallelOptions {
+  clientName: string;
+  resource: string;
+  signal?: AbortSignal;
   /** Override the platform origin. Defaults to PARALLEL_PLATFORM_URL or https://platform.parallel.ai. */
   platformOrigin?: string;
   /** Milliseconds to wait for the browser callback before giving up. */
@@ -28,15 +31,10 @@ export interface LoginWithParallelOptions {
   promptForCallback?: (authUrl: string) => Promise<string | undefined>;
 }
 
-export interface LoginWithParallelResult {
-  apiKey: string;
-}
-
 export interface ServiceKeyCredentials {
   access: string;
   refresh: string;
   expires: number;
-  clientId: string;
   platformOrigin: string;
 }
 
@@ -161,56 +159,12 @@ async function startCallbackListener() {
   };
 }
 
-type AuthorizationCode = {
-  platformOrigin: string;
-  params: URLSearchParams;
-  clientId: string;
-};
-
-async function exchangeCodeForApiKey({
-  platformOrigin,
-  params,
-}: AuthorizationCode) {
-  const response = await fetch(`${platformOrigin}/getKeys/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params,
-  });
-
-  if (!response.ok) {
-    throw new Error(`Parallel token exchange failed: ${await response.text()}`);
-  }
-
-  const payload = (await response.json()) as { access_token?: string };
-  if (!payload.access_token) {
-    throw new Error('Parallel token exchange did not return an API key.');
-  }
-  return payload.access_token;
-}
-
-/**
- * Runs the legacy PKCE OAuth flow against platform.parallel.ai and returns a
- * long-lived API key. Storage of that key is the caller's responsibility.
- */
-export async function loginWithParallel(
-  opts: LoginWithParallelOptions = {}
-): Promise<LoginWithParallelResult> {
-  return runAuthorizationCodeFlow(opts, async (code) => ({
-    apiKey: await exchangeCodeForApiKey(code),
-  }));
-}
-
-function serviceTokenEndpoint(platformOrigin: string) {
-  return `${platformOrigin}/getServiceKeys/token`;
-}
-
 async function exchangeServiceTokens(
   platformOrigin: string,
-  clientId: string,
   params: URLSearchParams,
   signal?: AbortSignal
 ): Promise<ServiceKeyCredentials> {
-  const response = await fetch(serviceTokenEndpoint(platformOrigin), {
+  const response = await fetch(`${platformOrigin}/getServiceKeys/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: params,
@@ -247,40 +201,19 @@ async function exchangeServiceTokens(
     access,
     refresh,
     expires: Date.now() + expiresIn * 1000,
-    clientId,
     platformOrigin,
   };
 }
 
-export function loginWithParallelServiceKeys(
-  opts: LoginWithParallelOptions & {
-    clientName: string;
-    resource: string;
-    signal?: AbortSignal;
-  }
-): Promise<ServiceKeyCredentials> {
-  return runAuthorizationCodeFlow(
-    opts,
-    ({ platformOrigin, clientId, params }) =>
-      exchangeServiceTokens(platformOrigin, clientId, params, opts.signal),
-    opts
-  );
-}
-
 export function refreshParallelServiceKeys(
-  credentials: Pick<
-    ServiceKeyCredentials,
-    'refresh' | 'clientId' | 'platformOrigin'
-  >,
+  credentials: Pick<ServiceKeyCredentials, 'refresh' | 'platformOrigin'>,
   signal?: AbortSignal
 ): Promise<ServiceKeyCredentials> {
-  const { refresh, clientId, platformOrigin } = credentials;
+  const { refresh, platformOrigin } = credentials;
   return exchangeServiceTokens(
     platformOrigin,
-    clientId,
     new URLSearchParams({
       grant_type: 'refresh_token',
-      client_id: clientId,
       refresh_token: refresh,
     }),
     signal
@@ -320,11 +253,9 @@ async function registerServiceClient(
   return clientId;
 }
 
-async function runAuthorizationCodeFlow<T>(
-  opts: LoginWithParallelOptions,
-  exchange: (code: AuthorizationCode) => Promise<T>,
-  service?: { clientName: string; resource: string; signal?: AbortSignal }
-): Promise<T> {
+export async function loginWithParallelServiceKeys(
+  opts: LoginWithParallelOptions
+): Promise<ServiceKeyCredentials> {
   const platformOrigin = resolvePlatformOrigin(opts.platformOrigin);
   const callbackListener = await startCallbackListener();
   const { verifier, challenge } = generatePkce();
@@ -332,21 +263,18 @@ async function runAuthorizationCodeFlow<T>(
 
   try {
     const { redirectUri } = callbackListener;
-    const clientId = service
-      ? await registerServiceClient(
-          platformOrigin,
-          redirectUri,
-          service.clientName,
-          service.signal
-        )
-      : new URL(redirectUri).hostname;
-    const path = service ? '/getServiceKeys/authorize' : '/getKeys/authorize';
-    const authUrl = new URL(`${platformOrigin}${path}`);
+    const clientId = await registerServiceClient(
+      platformOrigin,
+      redirectUri,
+      opts.clientName,
+      opts.signal
+    );
+    const authUrl = new URL(`${platformOrigin}/getServiceKeys/authorize`);
     authUrl.searchParams.set('client_id', clientId);
     authUrl.searchParams.set('redirect_uri', redirectUri);
     authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('scope', service ? '*' : 'key:read');
-    if (service) authUrl.searchParams.set('resource', service.resource);
+    authUrl.searchParams.set('scope', '*');
+    authUrl.searchParams.set('resource', opts.resource);
     authUrl.searchParams.set('code_challenge', challenge);
     authUrl.searchParams.set('code_challenge_method', 'S256');
     authUrl.searchParams.set('state', state);
@@ -392,9 +320,9 @@ async function runAuthorizationCodeFlow<T>(
       client_id: clientId,
       redirect_uri: redirectUri,
       code_verifier: verifier,
+      resource: opts.resource,
     });
-    if (service) params.set('resource', service.resource);
-    return await exchange({ platformOrigin, clientId, params });
+    return await exchangeServiceTokens(platformOrigin, params, opts.signal);
   } finally {
     await callbackListener.close();
   }
