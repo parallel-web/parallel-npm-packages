@@ -78,7 +78,7 @@ export function isParallelAuthenticationError(error: unknown) {
 
 const AUTH_ERROR_MESSAGE =
   'Parallel authentication failed. ' +
-  'Re-run `opencode auth login` and select Parallel, or set a valid PARALLEL_API_KEY.';
+  'Re-run `opencode auth login parallel`, or set a valid PARALLEL_API_KEY.';
 
 /**
  * Normalizes errors from the Parallel SDK for surfacing to the agent. Auth
