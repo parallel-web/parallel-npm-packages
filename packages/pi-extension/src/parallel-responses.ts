@@ -1,6 +1,7 @@
+import { getParallelApiBaseUrl } from './parallel-client.js';
+
 declare const __PACKAGE_VERSION__: string;
 
-export const PARALLEL_RESPONSES_URL = 'https://api.parallel.ai/v1/responses';
 export const PARALLEL_RESPONSES_MAX_INPUT_CHARS = 20_000;
 export const PARALLEL_RESPONSES_TIMEOUT_MS = 120_000;
 export const DEFAULT_RESEARCH_EFFORT = 'medium';
@@ -217,24 +218,27 @@ export async function runParallelResearch(
   timeout.unref?.();
   try {
     requestSignal.throwIfAborted();
-    const response = await fetch(PARALLEL_RESPONSES_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'X-Tool-Calling-Package': `npm:@parallel-web/pi-extension/v${__PACKAGE_VERSION__ ?? '0.0.0'}`,
-      },
-      body: JSON.stringify({
-        model: 'parallel',
-        input: query,
-        instructions: RESEARCH_INSTRUCTIONS,
-        reasoning: { effort },
-        stream: false,
-        previous_response_id,
-      }),
-      signal: requestSignal,
-      redirect: 'error',
-    });
+    const response = await fetch(
+      new URL('/v1/responses', getParallelApiBaseUrl()).toString(),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'X-Tool-Calling-Package': `npm:@parallel-web/pi-extension/v${__PACKAGE_VERSION__ ?? '0.0.0'}`,
+        },
+        body: JSON.stringify({
+          model: 'parallel',
+          input: query,
+          instructions: RESEARCH_INSTRUCTIONS,
+          reasoning: { effort },
+          stream: false,
+          previous_response_id,
+        }),
+        signal: requestSignal,
+        redirect: 'error',
+      }
+    );
 
     if (!response.ok) {
       let message = response.statusText || 'request failed';

@@ -77,14 +77,12 @@ export function isParallelAuthenticationError(error: unknown) {
 }
 
 const AUTH_ERROR_MESSAGE =
-  'Parallel authentication failed — your API key may be invalid or expired. ' +
+  'Parallel authentication failed. ' +
   'Re-run `opencode auth login` and select Parallel, or set a valid PARALLEL_API_KEY.';
 
 /**
  * Normalizes errors from the Parallel SDK for surfacing to the agent. Auth
- * failures (e.g. an invalid pasted key) become an actionable message — OpenCode
- * cannot validate a key during `auth login`, so this is where a bad key is
- * caught.
+ * failures become an actionable message.
  */
 export function toParallelToolError(error: unknown): Error {
   if (isParallelAuthenticationError(error)) {

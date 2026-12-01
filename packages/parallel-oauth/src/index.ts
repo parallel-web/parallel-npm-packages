@@ -13,6 +13,9 @@ const DEFAULT_CALLBACK_TIMEOUT_MS = 120_000;
 const LOOPBACK_HOST = '127.0.0.1';
 
 export interface LoginWithParallelOptions {
+  clientName: string;
+  resource: string;
+  signal?: AbortSignal;
   /** Override the platform origin. Defaults to PARALLEL_PLATFORM_URL or https://platform.parallel.ai. */
   platformOrigin?: string;
   /** Milliseconds to wait for the browser callback before giving up. */
@@ -28,8 +31,11 @@ export interface LoginWithParallelOptions {
   promptForCallback?: (authUrl: string) => Promise<string | undefined>;
 }
 
-export interface LoginWithParallelResult {
-  apiKey: string;
+export interface ServiceKeyCredentials {
+  access: string;
+  refresh: string;
+  expires: number;
+  platformOrigin: string;
 }
 
 function resolvePlatformOrigin(override?: string) {
@@ -153,56 +159,122 @@ async function startCallbackListener() {
   };
 }
 
-async function exchangeCodeForApiKey(
+async function exchangeServiceTokens(
   platformOrigin: string,
-  code: string,
-  verifier: string,
-  redirectUri: string
-) {
-  const response = await fetch(`${platformOrigin}/getKeys/token`, {
+  params: URLSearchParams,
+  signal?: AbortSignal
+): Promise<ServiceKeyCredentials> {
+  const response = await fetch(`${platformOrigin}/getServiceKeys/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      client_id: new URL(redirectUri).hostname,
-      redirect_uri: redirectUri,
-      code_verifier: verifier,
-    }),
+    body: params,
+    signal,
   });
-
   if (!response.ok) {
-    throw new Error(`Parallel token exchange failed: ${await response.text()}`);
+    throw new Error(
+      `Parallel OAuth token request failed (HTTP ${response.status}).`
+    );
   }
-
-  const payload = (await response.json()) as { access_token?: string };
-  if (!payload.access_token) {
-    throw new Error('Parallel token exchange did not return an API key.');
+  const {
+    access_token: access,
+    refresh_token: refresh,
+    expires_in: expiresIn,
+  } = (await response.json()) as {
+    access_token?: string;
+    refresh_token?: string;
+    expires_in?: number;
+  };
+  if (
+    typeof access !== 'string' ||
+    !access ||
+    typeof refresh !== 'string' ||
+    !refresh ||
+    typeof expiresIn !== 'number' ||
+    !Number.isFinite(expiresIn) ||
+    expiresIn <= 0
+  ) {
+    throw new Error(
+      'Parallel token exchange did not return valid OAuth credentials.'
+    );
   }
-  return payload.access_token;
+  return {
+    access,
+    refresh,
+    expires: Date.now() + expiresIn * 1000,
+    platformOrigin,
+  };
 }
 
-/**
- * Runs the PKCE OAuth flow against platform.parallel.ai and returns a
- * long-lived API key. Storage of that key is the caller's responsibility.
- */
-export async function loginWithParallel(
-  opts: LoginWithParallelOptions = {}
-): Promise<LoginWithParallelResult> {
+export function refreshParallelServiceKeys(
+  credentials: Pick<ServiceKeyCredentials, 'refresh' | 'platformOrigin'>,
+  signal?: AbortSignal
+): Promise<ServiceKeyCredentials> {
+  const { refresh, platformOrigin } = credentials;
+  return exchangeServiceTokens(
+    platformOrigin,
+    new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refresh,
+    }),
+    signal
+  );
+}
+
+async function registerServiceClient(
+  platformOrigin: string,
+  redirectUri: string,
+  clientName: string,
+  signal?: AbortSignal
+) {
+  const response = await fetch(`${platformOrigin}/getServiceKeys/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_name: clientName,
+      redirect_uris: [redirectUri],
+      grant_types: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_method: 'none',
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Parallel OAuth client registration failed (HTTP ${response.status}).`
+    );
+  }
+  const { client_id: clientId } = (await response.json()) as {
+    client_id?: string;
+  };
+  if (typeof clientId !== 'string' || !clientId) {
+    throw new Error(
+      'Parallel OAuth client registration did not return a client ID.'
+    );
+  }
+  return clientId;
+}
+
+export async function loginWithParallelServiceKeys(
+  opts: LoginWithParallelOptions
+): Promise<ServiceKeyCredentials> {
   const platformOrigin = resolvePlatformOrigin(opts.platformOrigin);
   const callbackListener = await startCallbackListener();
   const { verifier, challenge } = generatePkce();
   const state = randomUUID();
 
   try {
-    const authUrl = new URL(`${platformOrigin}/getKeys/authorize`);
-    authUrl.searchParams.set(
-      'client_id',
-      new URL(callbackListener.redirectUri).hostname
+    const { redirectUri } = callbackListener;
+    const clientId = await registerServiceClient(
+      platformOrigin,
+      redirectUri,
+      opts.clientName,
+      opts.signal
     );
-    authUrl.searchParams.set('redirect_uri', callbackListener.redirectUri);
+    const authUrl = new URL(`${platformOrigin}/getServiceKeys/authorize`);
+    authUrl.searchParams.set('client_id', clientId);
+    authUrl.searchParams.set('redirect_uri', redirectUri);
     authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('scope', 'key:read');
+    authUrl.searchParams.set('scope', '*');
+    authUrl.searchParams.set('resource', opts.resource);
     authUrl.searchParams.set('code_challenge', challenge);
     authUrl.searchParams.set('code_challenge_method', 'S256');
     authUrl.searchParams.set('state', state);
@@ -242,14 +314,15 @@ export async function loginWithParallel(
       );
     }
 
-    const apiKey = await exchangeCodeForApiKey(
-      platformOrigin,
+    const params = new URLSearchParams({
+      grant_type: 'authorization_code',
       code,
-      verifier,
-      callbackListener.redirectUri
-    );
-
-    return { apiKey };
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+      resource: opts.resource,
+    });
+    return await exchangeServiceTokens(platformOrigin, params, opts.signal);
   } finally {
     await callbackListener.close();
   }
