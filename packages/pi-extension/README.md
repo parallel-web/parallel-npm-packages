@@ -229,6 +229,8 @@ pnpm --filter @parallel-web/pi-extension test
 pnpm --filter @parallel-web/pi-extension typecheck
 ```
 
+For live CLI testing, see the [Pi E2E runbook](../../.agents/skills/e2e-pi/SKILL.md).
+
 ## Notes
 
 - Search and Fetch use the `parallel-web` TypeScript SDK; Research calls the
