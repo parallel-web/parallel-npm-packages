@@ -1,6 +1,6 @@
 # @parallel-web/opencode-plugin
 
-OpenCode plugin that adds `parallel-search` and `parallel-fetch` tools powered by [Parallel Web](https://parallel.ai)'s Search and Extract APIs.
+OpenCode v2 plugin that adds `parallel-search` and `parallel-fetch` tools powered by [Parallel Web](https://parallel.ai)'s Search and Extract APIs.
 
 **Why use Parallel tools?**
 
@@ -14,17 +14,18 @@ OpenCode plugin that adds `parallel-search` and `parallel-fetch` tools powered b
 
 ```json
 {
-  "$schema": "https://opencode.ai/config.json",
-  "plugin": ["@parallel-web/opencode-plugin"]
+  "plugins": ["@parallel-web/opencode-plugin"]
 }
 ```
+
+This plugin needs OpenCode v2 (`@opencode/cli`).
 
 ### 2. Authenticate
 
 **Option A: Browser login (recommended)**
 
-1. Run `opencode auth login`
-2. Select **"Parallel"** → **"Login with Parallel (browser)"**
+1. Run `opencode auth login parallel`
+2. Select **"Login with Parallel (browser)"**
 3. Complete authorization in your browser. OpenCode stores the OAuth credentials, and the plugin refreshes the access token when it expires.
 
 Old API keys stored by OpenCode are ignored. Sign in again or set `PARALLEL_API_KEY`.
@@ -58,24 +59,23 @@ Fetch https://docs.parallel.ai/api-reference
 
 ## Local development
 
-OpenCode auto-loads plugins from `~/.config/opencode/plugins/`, so you can test
-local changes by building the package and pointing that directory at the build
-output with a symlink:
+OpenCode v2 loads a local plugin from its package directory. Build the package,
+then add the directory to your project's `opencode.json`:
 
 ```bash
 # from the repo root
-pnpm build
-ln -sfn "$(pwd)/packages/opencode-plugin/dist" ~/.config/opencode/plugins
+pnpm --filter @parallel-web/opencode-plugin build
 ```
 
-That leaves `~/.config/opencode/plugins` as a symlink to the plugin's `dist/`:
-
+```json
+{
+  "plugins": ["/path/to/parallel-npm-packages/packages/opencode-plugin"]
+}
 ```
-plugins@ -> /Users/you/Software/parallel-npm-packages/packages/opencode-plugin/dist/
-```
 
-Restart `opencode` and the plugin loads at startup. Each `pnpm build` is picked
-up on the next restart.
+Restart `opencode` to load each new build.
+
+Live e2e (login, search, extract): `pnpm test:e2e`. See [the e2e-opencode skill](../../.agents/skills/e2e-opencode/SKILL.md).
 
 ## License
 
