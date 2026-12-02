@@ -25,7 +25,7 @@ Add `PARALLEL_API_KEY` obtained from [Parallel Platform](https://platform.parall
 **Input schema:**
 - `search_queries` (required): List of concise keyword search queries (3-6 words each, at least one, max 5). Provide 2-3 for best results.
 - `objective` (optional): Natural-language description of the underlying question or goal driving the search. Recommended alongside `search_queries` for best results.
-- `mode` (optional): `'advanced'` (default) for higher quality with advanced retrieval and compression, or `'basic'` for the lowest latency
+- `mode` (optional): `'advanced'` (default) for higher quality with advanced retrieval and compression, `'basic'` for extended snippets per result, `'fast'` for high-quality search with sub-second latency, or `'turbo'` for the lowest latency and cost
 
 ### Extract Tool
 
@@ -74,7 +74,7 @@ Create a search tool with custom defaults for `mode`, `max_chars_total`, `client
 import { createSearchTool } from '@parallel-web/ai-sdk-tools';
 
 const myCustomSearchTool = createSearchTool({
-  mode: 'basic',               // 'basic' offers the lowest latency; 'advanced' (default) is higher quality
+  mode: 'fast',                // 'turbo' | 'fast' | 'basic' | 'advanced' (default); 'turbo' is the lowest latency
   max_results: 5,              // Limit to 5 results (nested under advanced_settings)
   client_model: 'gpt-4o',      // Optional: tailor result formatting to the consuming model
   apiKey: 'your-api-key',      // Optional: pass an API key, falls back to PARALLEL_API_KEY env variable
