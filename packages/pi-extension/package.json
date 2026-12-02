@@ -17,16 +17,17 @@
     "README.md"
   ],
   "dependencies": {
-    "parallel-web": "1.3.0",
-    "typebox": "^1.1.37"
+    "parallel-web": "1.3.0"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=0.83.0"
+    "@earendil-works/pi-coding-agent": ">=0.83.0",
+    "typebox": "*"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": ">=0.83.0",
     "@parallel-web/oauth": "workspace:*",
-    "@types/node": "^20.0.0"
+    "@types/node": "^20.0.0",
+    "typebox": "^1.1.37"
   },
   "scripts": {
     "build": "tsup",
