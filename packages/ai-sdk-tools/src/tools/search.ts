@@ -26,11 +26,12 @@ export interface CreateSearchToolOptions {
   apiKey?: string;
 
   /**
-   * Default search mode. 'basic' offers the lowest latency and works best with
-   * 2-3 high-quality search queries. 'advanced' provides higher quality with more
-   * advanced retrieval and compression. Defaults to 'advanced'.
+   * Default search mode. 'turbo' has the lowest latency and cost. 'fast' is
+   * high-quality search with sub-second latency. 'basic' returns extended
+   * snippets per result. 'advanced' provides higher quality with more advanced
+   * retrieval and compression. Defaults to 'advanced'.
    */
-  mode?: 'basic' | 'advanced';
+  mode?: SearchMode;
 
   /**
    * Upper bound on total characters across excerpts from all results. Defaults to
@@ -84,7 +85,11 @@ const objectiveDescription = `Natural-language description of the underlying que
 
 const searchQueriesDescription = `List of concise keyword search queries, 3-6 words each, which may include search operators. At least one query is required; provide 2-3 for best results. Limited to 5 entries of 200 characters each.`;
 
-const modeDescription = `Search mode preset. "basic" offers the lowest latency and works best with 2-3 high-quality search queries, while "advanced" provides higher quality with more advanced retrieval and compression. Defaults to "advanced".`;
+/** Search modes supported by Parallel's v1 Search API. */
+export const SEARCH_MODES = ['turbo', 'fast', 'basic', 'advanced'] as const;
+export type SearchMode = (typeof SEARCH_MODES)[number];
+
+const modeDescription = `Search mode preset. "turbo" has the lowest latency and cost. "fast" is high-quality search with sub-second latency. "basic" returns extended snippets per result. "advanced" provides higher quality with more advanced retrieval and compression. Defaults to "advanced".`;
 
 /**
  * Build an advanced_settings object from code-supplied options, returning
@@ -124,7 +129,7 @@ Use the web search tool to search the web and access information from the web. T
       .describe(searchQueriesDescription),
     objective: z.string().nullable().optional().describe(objectiveDescription),
     mode: z
-      .enum(['basic', 'advanced'])
+      .enum(SEARCH_MODES)
       .nullable()
       .optional()
       .default('advanced')
