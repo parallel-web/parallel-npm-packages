@@ -13,9 +13,12 @@ export default defineConfig({
   deps: {
     neverBundle: [
       '@deepseek-ai/cordis',
+      '@deepseek-ai/dsh-credentials',
       '@deepseek-ai/dsh-launch-environment',
       '@deepseek-ai/dsh-web',
       '@deepseek-ai/schemastery',
+      'eventsource-parser/stream',
+      'ipaddr.js',
       'parallel-web',
     ],
   },

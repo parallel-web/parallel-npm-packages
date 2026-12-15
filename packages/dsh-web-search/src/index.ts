@@ -1,3 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import { accountToken } from './access.ts';
+import { ParallelFetchProvider } from './fetch.ts';
+import { registerMcp } from './mcp.ts';
+import { registerSetup } from './setup.ts';
+import { registerSkills } from './skills.ts';
 import type { Context } from '@deepseek-ai/cordis';
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment';
 import z from '@deepseek-ai/schemastery';
@@ -34,17 +40,33 @@ export const Config: z<Config, ResolvedConfig> = z.object({
 });
 
 export function apply(ctx: Context, config: ResolvedConfig): void {
+  const sessionId = randomUUID();
+  const apiKey = (
+    config.apiKey ??
+    launchEnvironmentOf(ctx).get('PARALLEL_API_KEY')?.value ??
+    ''
+  ).trim();
+  const tokenSource = accountToken(ctx);
   ctx.web.registerSearchProvider(
     new ParallelSearchProvider({
-      apiKey:
-        config.apiKey ??
-        launchEnvironmentOf(ctx).get('PARALLEL_API_KEY')?.value ??
-        '',
+      sessionId,
+      tokenSource,
+      apiKey,
       ...(config.mode === undefined ? {} : { mode: config.mode }),
       maxCharsTotal: config.maxCharsTotal,
       ...(config.maxCharsPerResult === undefined
         ? {}
         : { maxCharsPerResult: config.maxCharsPerResult }),
     })
+  );
+  ctx.web.registerFetchProvider(
+    new ParallelFetchProvider(apiKey, sessionId, tokenSource)
+  );
+  ctx.inject(['skills'], registerSkills);
+  ctx.inject(['commands', 'settings'], (scope) =>
+    registerSetup(scope, !!apiKey)
+  );
+  ctx.inject(['mcpManager', 'tools'], (scope) =>
+    registerMcp(scope, apiKey, sessionId)
   );
 }

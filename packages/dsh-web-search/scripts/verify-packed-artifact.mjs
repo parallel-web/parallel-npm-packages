@@ -31,8 +31,13 @@ assert.deepEqual(entries, [
   'package/README.md',
   'package/SECURITY.md',
   'package/cordis.patch.yml',
+  'package/docs/start.md',
+  'package/docs/start.zh.md',
+  'package/icon.png',
   'package/lib/index.d.ts',
   'package/lib/index.js',
+  'package/locale/en.json',
+  'package/locale/zh.json',
   'package/package.json',
 ]);
 
@@ -47,7 +52,7 @@ assert.deepEqual(manifest.repository, {
 });
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies['parallel-web'], '1.3.0');
-assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-web'], '0.1.0-rc.6');
+assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-web'], '0.3.0-rc.2');
 
 const combinedPublicText = entries
   .filter((entry) => /\.(?:js|d\.ts|md|yml|json)$/.test(entry))
@@ -66,7 +71,7 @@ for (const forbidden of [
   );
 }
 
-assert.equal(combinedPublicText.includes('registerFetchProvider'), false);
+assert.equal(combinedPublicText.includes('registerFetchProvider'), true);
 assert.equal(
   combinedPublicText.includes('PARALLEL_BASE_URL'),
   true,

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include';
-import yaml from 'js-yaml';
+import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include';
 
 const manifest = JSON.parse(
   await readFile(new URL('../package.json', import.meta.url), 'utf8')
@@ -22,16 +21,19 @@ assert.deepEqual(manifest.repository, {
 });
 assert.equal(manifest.packageManager, undefined);
 assert.equal(rootManifest.packageManager, 'pnpm@11.21.0');
-assert.equal(manifest.engines.node, '^22.19.0 || >=24.0.0');
+assert.equal(manifest.engines.node, '^24.22.3 || >=26.13.1');
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.deepEqual(manifest.dependencies, {
-  '@deepseek-ai/schemastery': '3.18.1',
+  '@deepseek-ai/schemastery': '3.20.0',
+  'eventsource-parser': '3.1.0',
+  'ipaddr.js': '2.3.0',
   'parallel-web': '1.3.0',
 });
 assert.deepEqual(manifest.peerDependencies, {
-  '@deepseek-ai/cordis': '4.0.1',
-  '@deepseek-ai/dsh-launch-environment': '0.1.0-rc.6',
-  '@deepseek-ai/dsh-web': '0.1.0-rc.6',
+  '@deepseek-ai/cordis': '4.2.0',
+  '@deepseek-ai/dsh-launch-environment': '0.3.0-rc.2',
+  '@deepseek-ai/dsh-skill': '0.3.0-rc.2',
+  '@deepseek-ai/dsh-web': '0.3.0-rc.2',
 });
 for (const [name, version] of Object.entries(manifest.peerDependencies)) {
   assert.equal(
@@ -40,13 +42,12 @@ for (const [name, version] of Object.entries(manifest.peerDependencies)) {
     `${name} must have a matching exact development dependency`
   );
 }
-assert.equal(manifest.devDependencies['@deepseek-ai/dsh'], '0.1.0-rc.6');
-assert.equal(manifest.devDependencies['@deepseek-ai/dsh-llm'], '0.1.0-rc.6');
+assert.equal(manifest.devDependencies['@deepseek-ai/dsh'], '0.3.0-rc.2');
+assert.equal(manifest.devDependencies['@deepseek-ai/dsh-llm'], '0.3.0-rc.2');
 assert.equal(
   manifest.devDependencies['@deepseek-ai/cordis-plugin-include'],
-  '1.0.6'
+  '1.2.0'
 );
-assert.equal(manifest.devDependencies['js-yaml'], '4.2.0');
 assert.equal(
   manifest.devDependencies['@deepseek-ai/dsh-invariants'],
   undefined
@@ -56,6 +57,9 @@ assert.deepEqual(manifest.files, [
   'lib/index.js',
   'lib/index.d.ts',
   'cordis.patch.yml',
+  'icon.png',
+  'locale/*.json',
+  'docs/*.md',
   'README.md',
   'CONTRIBUTING.md',
   'SECURITY.md',
@@ -66,13 +70,8 @@ const patchText = await readFile(
   new URL('../cordis.patch.yml', import.meta.url),
   'utf8'
 );
-const patch = yaml.load(patchText, { schema: entryListSchema });
+const patch = parseEntryYaml(patchText);
 assert.deepEqual(patch, [
-  {
-    id: 'web',
-    name: '@deepseek-ai/dsh-web',
-    config: { searchProvider: 'parallel' },
-  },
   {
     insert: [
       {
@@ -92,15 +91,24 @@ assert.equal(
   'the Cordis namespace plugin must not have a default export'
 );
 assert.equal(
-  'fetch' in built,
-  false,
-  'the search-only package must not export fetch'
+  manifest.engines.dsh,
+  manifest.devDependencies['@deepseek-ai/dsh']
 );
-assert.equal(
-  'registerFetchProvider' in built,
-  false,
-  'the search-only package must not export a fetch registrar'
-);
+for (const lang of ['en', 'zh']) {
+  const { meta } = JSON.parse(
+    await readFile(
+      new URL('../locale/' + lang + '.json', import.meta.url),
+      'utf8'
+    )
+  );
+  assert.match(meta.title, /Parallel/);
+  assert.ok(meta.description);
+  assert.ok(
+    (
+      await readFile(new URL('../' + meta.detail, import.meta.url), 'utf8')
+    ).includes('Parallel')
+  );
+}
 assert.equal(built.PARALLEL_PROVIDER_ID, 'parallel');
 assert.equal(
   built.Config.dict.apiKey.meta.role,
