@@ -23,6 +23,20 @@ export function requestOptions(signal?: AbortSignal): Parallel.RequestOptions {
   };
 }
 
+// The MCP endpoint sends Retry-After as a number of seconds. Only surface a
+// validated delay. Never echo a response header or replay a request.
+export function rateLimitMessage(error: unknown, action: 'search' | 'fetch') {
+  if (!isRecord(error) || error.status !== 429) return;
+  const delay = error.retryAfter;
+  const hint =
+    typeof delay === 'string' &&
+    /^\d+$/.test(delay) &&
+    Number.isSafeInteger(Number(delay))
+      ? 'Retry after ' + Number(delay) + ' seconds.'
+      : 'Try again later.';
+  return 'Parallel ' + action + ' rate limit reached (429). ' + hint;
+}
+
 export async function callMcp(
   name: 'web_search' | 'web_fetch',
   args: Record<string, unknown>,
@@ -59,6 +73,7 @@ export async function callMcp(
     await response.body?.cancel();
     throw Object.assign(new Error('Parallel MCP HTTP ' + response.status), {
       status: response.status,
+      retryAfter: response.headers.get('retry-after'),
     });
   }
   const payload = await readMcpResponse(response, id);

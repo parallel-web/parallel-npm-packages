@@ -9,7 +9,7 @@ import {
 import ipaddr from 'ipaddr.js';
 import Parallel from 'parallel-web';
 import { PARALLEL_API_ORIGIN, PARALLEL_PROVIDER_ID } from './provider.ts';
-import { callMcp, requestOptions } from './transport.ts';
+import { callMcp, rateLimitMessage, requestOptions } from './transport.ts';
 
 // Leave room for the tool's own formatting and external content notice.
 export const MAX_FETCH_CHARS = 100_000;
@@ -166,13 +166,8 @@ export class ParallelFetchProvider implements WebFetchProvider {
       if (signal?.aborted)
         throw new WebError('Parallel fetch aborted', 'WEB_ABORTED');
       if (error instanceof WebError) throw error;
-      if (error instanceof Error && 'status' in error && error.status === 429)
-        throw new WebError(
-          'Parallel fetch rate limit reached (429). Try again later.',
-          'WEB_PROVIDER_ERROR'
-        );
       throw new WebError(
-        'Parallel fetch request failed.',
+        rateLimitMessage(error, 'fetch') ?? 'Parallel fetch request failed.',
         'WEB_PROVIDER_ERROR'
       );
     }

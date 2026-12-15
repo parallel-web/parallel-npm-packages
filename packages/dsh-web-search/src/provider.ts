@@ -1,6 +1,6 @@
 import { isRecord, type TokenSource } from './access.ts';
 import { randomUUID } from 'node:crypto';
-import { callMcp, requestOptions } from './transport.ts';
+import { callMcp, rateLimitMessage, requestOptions } from './transport.ts';
 import Parallel, {
   APIUserAbortError,
   type Parallel as ParallelTypes,
@@ -262,12 +262,13 @@ function providerError(
   cause: unknown,
   apiKey: string
 ): WebError {
-  if (cause instanceof Error && 'status' in cause && cause.status === 429) {
-    message = 'Parallel search rate limit reached (429). Try again later.';
-  }
-  return new WebError(message, 'WEB_PROVIDER_ERROR', {
-    cause: safeDiagnostic(cause, apiKey),
-  });
+  return new WebError(
+    rateLimitMessage(cause, 'search') ?? message,
+    'WEB_PROVIDER_ERROR',
+    {
+      cause: safeDiagnostic(cause, apiKey),
+    }
+  );
 }
 
 /**

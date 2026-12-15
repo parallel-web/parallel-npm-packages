@@ -315,6 +315,24 @@ describe('free Parallel MCP search', () => {
     });
   });
 
+  it.each([
+    ['120', 'Retry after 120 seconds.'],
+    ['0', 'Retry after 0 seconds.'],
+    ['12345 invalid', 'Try again later.'],
+    ['990000000000000001', 'Try again later.'],
+  ])('surfaces only numeric MCP retry delays (%s)', async (value, hint) => {
+    const send = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(null, { status: 429, headers: { 'retry-after': value } })
+      );
+    const provider = new ParallelSearchProvider({ ...baseOptions, apiKey: '' });
+    await expect(provider.search({ query: 'q' })).rejects.toMatchObject({
+      message: 'Parallel search rate limit reached (429). ' + hint,
+    });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it('maps free MCP JSON-RPC failures to WEB_PROVIDER_ERROR', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

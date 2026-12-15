@@ -174,10 +174,12 @@ describe('reading one URL', () => {
   it('reports throttling, with one attempt and no change of billing path', async () => {
     const send = vi
       .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 429 }));
+      .mockResolvedValue(
+        new Response(null, { status: 429, headers: { 'retry-after': '812' } })
+      );
     await expect(
       new ParallelFetchProvider('', 's').fetch({ url })
-    ).rejects.toThrow(/429/);
+    ).rejects.toThrow(/429.*Retry after 812 seconds/);
     expect(send).toHaveBeenCalledOnce();
   });
   it('cancels before dispatch, including after DNS resolution', async () => {

@@ -128,13 +128,23 @@ ${keyed ? '' : "- id: web-search-parallel\n  config:\n    apiKey: ''\n"}`
   ]) {
     const call = calls.find((e) => e.tool === tool);
     const output = events.find(
-      (e) =>
-        e.type === 'tool_result' &&
-        call.callId === e.callId &&
-        e.status === 'completed' &&
-        pattern.test(e.result)
+      (e) => e.type === 'tool_result' && call.callId === e.callId
     );
-    assert.ok(output, tool + ' did not return the required source');
+    if (
+      output?.status === 'error' &&
+      /rate limit reached \(429\)/.test(output.result)
+    ) {
+      const delay = /Retry after (\d+) seconds/.exec(output.result)?.[1];
+      throw new Error(
+        tool +
+          ' was rate limited (429). ' +
+          (delay ? 'Retry after ' + delay + ' seconds.' : 'Try again later.')
+      );
+    }
+    assert.ok(
+      output?.status === 'completed' && pattern.test(output.result),
+      tool + ' did not return the required source'
+    );
     assert.ok(pattern.test(final.text), 'Answer missing evidence from ' + tool);
   }
   assert.ok(
