@@ -1,27 +1,16 @@
 # Contributing
 
-Thank you for improving the Parallel Search provider for DeepSeek Harness.
-
 ## Scope
 
-Version one is intentionally a native, search-only DSH provider. Changes should
-preserve the existing `web_search` tool and the provider-neutral `ctx.web`
-boundary.
-
-The following are not part of this package's current scope:
-
-- a `web_fetch` provider or Parallel Extract adapter;
-- a second model-facing or MCP tool;
-- configurable API endpoints or retries;
-- answer, session, model, location, freshness, or source-filter options; and
-- compatibility claims beyond the pinned DSH release.
-
-Propose broader product or API changes before implementing them.
+Keep the native search and fetch providers independently selectable.
+Installing the package must preserve the user's existing choices. Native web skills
+should respect those choices. All skills and managed servers must unload
+with the plugin. Test against the exact supported Harness version.
 
 ## Set up
 
-Prerequisites are Node.js `^22.19.0 || >=24.0.0` and Corepack. Run these
-commands from the monorepo root; the repository pins the pnpm version.
+Prerequisites are Node.js `^24.22.3 || >=26.13.1` and Corepack. Run these
+commands from the monorepo root. The repository pins the pnpm version.
 
 ```sh
 corepack enable
@@ -72,23 +61,37 @@ node packages/dsh-web-search/scripts/verify-profile-overlay.mjs \
   --removed "$REVIEW_DSH_HOME/removed.yml"
 ```
 
-The packed-profile check verifies that the installed plugin and DSH profile
-resolve one shared Cordis/web runtime. The overlay check proves the transition
-`deepseek-official -> parallel -> deepseek-official` while preserving the
-native `tool-web` row.
+The packed-profile check uses the Harness resolver to load the actual
+tarball against the installed Host. It checks registration, cancellation
+and disposal. The overlay check ensures the rest of the profile stays intact.
 
 ## Live end-to-end test
 
-The normal test suite is credentialless. `pnpm run test:e2e` is opt-in because
-it sends one real request to Parallel Search and may consume account balance.
-Export `PARALLEL_API_KEY` in the shell first, then run:
+These tests are opt-in. Set `DEEPSEEK_API_KEY` in your environment for a
+live model call. The Harness test creates a temporary headless profile and
+workspace, installs the local tarball, selects the providers and checks
+both tool results and the final answer for source evidence. Model usage may
+incur charges. The authenticated run also requires `PARALLEL_API_KEY` and
+uses paid Parallel Search and Extract.
 
 ```sh
-pnpm --filter @parallel-web/dsh-web-search test:e2e
+pnpm --filter @parallel-web/dsh-web-search test:harness --tarball "$PACK_TGZ"
+pnpm --filter @parallel-web/dsh-web-search test:harness --tarball "$PACK_TGZ" --keyed
 ```
 
-Do not retry a failed live test automatically. Diagnose the failure first and
-make another attempt only with the credential owner's authorization.
+Run `pnpm --filter @parallel-web/dsh-web-search test:e2e` for a single
+authenticated Search API request without a live model. Inspect the
+failure before repeating a live test. Respect rate-limit reset times.
+
+## Verify account access in an isolated Web or Desktop profile
+
+Check that the free loader exposes seven tools before login. Connect a
+test account, check all twelve tools and verify that native requests
+use the same account after token refresh. Sign out and check that the
+free catalog returns. Repeat with an API key. Check the approval UI
+for monitor creation, cancellation and feedback with a local fixture.
+Use disposable test data and avoid sending test feedback or leaving
+monitors running on a real account.
 
 ## Secrets and public artifacts
 

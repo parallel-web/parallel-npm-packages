@@ -118,7 +118,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22.19.0, 24, 26]
+        node: ['22.19.0', '24.22.3', '26']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -132,13 +132,19 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --filter @parallel-web/dsh-web-search... --filter @parallel-web/dsh-responses-subagent... --frozen-lockfile
-
-      - name: Run deterministic plugin checks
-        run: pnpm --filter @parallel-web/dsh-web-search --filter @parallel-web/dsh-responses-subagent run check
+      # Only the Responses preview still supports Node 22.
+      - name: Install and check supported Harness plugins
+        shell: bash
+        run: |
+          filters=(--filter @parallel-web/dsh-responses-subagent)
+          if [[ "${{ matrix.node }}" != "22.19.0" ]]; then
+            filters+=(--filter @parallel-web/dsh-web-search)
+          fi
+          pnpm install "${filters[@]}" --frozen-lockfile
+          pnpm "${filters[@]}" run check
 
       - name: Verify packed DSH profile lifecycle
+        if: matrix.node != '22.19.0'
         shell: bash
         run: |
           set -euo pipefail
@@ -162,6 +168,25 @@ jobs:
             --dsh-home "$dsh_home" \
             --expected-version "$version"
 
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
+            plugin --profile web remove @parallel-web/dsh-web-search
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
+            --profile web --dump-config > "$dsh_home/removed.yml"
+          node packages/dsh-web-search/scripts/verify-profile-overlay.mjs \
+            --before "$dsh_home/before.yml" \
+            --after "$dsh_home/after.yml" \
+            --removed "$dsh_home/removed.yml"
+
+      # The preview plugin still targets the earlier, incompatible DSH runtime.
+      - name: Verify packed Responses preview on its supported Harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          pack_dir="$(mktemp -d)"
+          dsh_home="$(mktemp -d)"
+          trap 'rm -rf "$pack_dir" "$dsh_home"' EXIT
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-responses-subagent exec dsh \
+            --profile web --dump-config > "$dsh_home/responses-before.yml"
           pnpm --dir packages/dsh-responses-subagent pack --pack-destination "$pack_dir"
           responses_artifact="$(find "$pack_dir" -name '*dsh-responses-subagent*.tgz' -print -quit)"
           tar -xOzf "$responses_artifact" package/package.json | node -e '
@@ -171,13 +196,12 @@ jobs:
               throw new Error("invalid packed Responses plugin manifest");
             }
           '
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-responses-subagent exec dsh \
             plugin --profile web add "$responses_artifact"
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            --profile web --dump-config > "$dsh_home/combined.yml"
-          grep -Fq 'id: subagent-parallel-responses' "$dsh_home/combined.yml"
-          grep -Fq 'toolName: parallel_research' "$dsh_home/combined.yml"
-          grep -Fq 'id: web-search-parallel' "$dsh_home/combined.yml"
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-responses-subagent exec dsh \
+            --profile web --dump-config > "$dsh_home/responses.yml"
+          grep -Fq 'id: subagent-parallel-responses' "$dsh_home/responses.yml"
+          grep -Fq 'toolName: parallel_research' "$dsh_home/responses.yml"
 
           node --input-type=module -e '
             import assert from "node:assert/strict";
@@ -196,17 +220,8 @@ jobs:
             assert.equal(context.subagents.getProvider("parallel-responses")?.inheritsParentContext, false);
           ' "$dsh_home"
 
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-responses-subagent exec dsh \
             plugin --profile web remove @parallel-web/dsh-responses-subagent
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
+          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-responses-subagent exec dsh \
             --profile web --dump-config > "$dsh_home/responses-removed.yml"
-          cmp "$dsh_home/after.yml" "$dsh_home/responses-removed.yml"
-
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            plugin --profile web remove @parallel-web/dsh-web-search
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            --profile web --dump-config > "$dsh_home/removed.yml"
-          node packages/dsh-web-search/scripts/verify-profile-overlay.mjs \
-            --before "$dsh_home/before.yml" \
-            --after "$dsh_home/after.yml" \
-            --removed "$dsh_home/removed.yml"
+          cmp "$dsh_home/responses-before.yml" "$dsh_home/responses-removed.yml"

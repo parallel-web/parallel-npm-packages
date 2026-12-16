@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,55 +16,96 @@ const profileRequire = createRequire(profileManifest);
 const pluginManifest = profileRequire.resolve(
   '@parallel-web/dsh-web-search/package.json'
 );
-const pluginRequire = createRequire(pluginManifest);
-
-const pluginPackage = pluginRequire(pluginManifest);
+const pluginPackage = profileRequire(pluginManifest);
 assert.equal(pluginPackage.version, expectedVersion);
 
-const resolutions = {};
-for (const packageName of [
-  '@deepseek-ai/cordis',
-  '@deepseek-ai/dsh-web',
-  '@deepseek-ai/dsh-launch-environment',
-]) {
-  const fromProfile = realpathSync(profileRequire.resolve(packageName));
-  const fromPlugin = realpathSync(pluginRequire.resolve(packageName));
-  assert.equal(
-    fromPlugin,
-    fromProfile,
-    `${packageName} must resolve to one shared entrypoint`
-  );
-  resolutions[packageName] = fromProfile;
-}
-
-const pluginEntry = profileRequire.resolve('@parallel-web/dsh-web-search');
-const plugin = await import(pathToFileURL(pluginEntry).href);
-const cordis = await import(
-  pathToFileURL(resolutions['@deepseek-ai/cordis']).href
+// In 0.3 the launcher provides peers through its module resolver. A bare
+// require from the profile does not see the Host's packages.
+const installAnchor = createRequire(import.meta.url).resolve(
+  '@deepseek-ai/dsh/package.json'
 );
-const web = await import(
-  pathToFileURL(resolutions['@deepseek-ai/dsh-web']).href
+const runtime = createRequire(installAnchor);
+const { PluginPackages, createRuntimeResolution, loadProfileDirectory } =
+  await import(runtime.resolve('@deepseek-ai/dsh-app-boot'));
+const { Context } = await import(runtime.resolve('@deepseek-ai/cordis'));
+const profile = loadProfileDirectory(
+  'dsh',
+  join(dshHome, 'profiles', 'web'),
+  installAnchor
 );
-
-const ctx = new cordis.Context();
-await ctx.plugin(web.default, { searchProvider: 'parallel' });
-const fiber = await ctx.plugin(plugin, {
-  apiKey: 'parallel_test_packed_profile',
+const resolution = await createRuntimeResolution({
+  installAnchor,
+  profile,
+  home: dshHome,
 });
-
-const controller = new AbortController();
-controller.abort();
-await assert.rejects(
-  ctx.web.search({ query: 'packed profile', maxResults: 1 }, controller.signal),
-  (error) => error?.code === 'WEB_ABORTED'
+const ctx = new Context();
+await ctx.plugin(PluginPackages, { resolution });
+const plugin = await import(
+  pathToFileURL(profileRequire.resolve(pluginPackage.name)).href
 );
-
+// The base bundle owns the web service. Resolving it from the CLI can pick
+// up a hoisted service from a different version of Harness in this workspace.
+const base = createRequire(
+  runtime.resolve('@deepseek-ai/dsh-base/package.json')
+);
+const { default: web } = await import(base.resolve('@deepseek-ai/dsh-web'));
+const { default: skills } = await import(
+  base.resolve('@deepseek-ai/dsh-skill')
+);
+await ctx.plugin(web, {
+  searchProvider: 'parallel',
+  fetchProvider: 'parallel',
+});
+await ctx.plugin(skills);
+const fiber = await ctx.plugin(plugin, { apiKey: '' });
+assert.equal(ctx.web.listProviders().search[0]?.title, 'Parallel');
+assert.equal(ctx.web.listProviders().fetch[0]?.title, 'Parallel');
+assert.deepEqual((await ctx.skills.list()).map((s) => s.name).sort(), [
+  'parallel-check-docs',
+  'parallel-verify-claims',
+]);
+const signal = AbortSignal.abort();
+await assert.rejects(ctx.web.search({ query: 'packed profile' }, signal), {
+  code: 'WEB_ABORTED',
+});
+await assert.rejects(ctx.web.fetch({ url: 'https://example.test' }, signal), {
+  code: 'WEB_ABORTED',
+});
 await fiber.dispose();
-await assert.rejects(
-  ctx.web.search({ query: 'packed profile', maxResults: 1 }),
-  (error) => error?.code === 'WEB_PROVIDER_CONFIGURED_MISSING'
+assert.deepEqual(ctx.web.listProviders(), { search: [], fetch: [] });
+assert.deepEqual(await ctx.skills.list(), []);
+// Exercise the optional Web/Desktop path too. Observe registrations without
+// starting network clients or touching the caller's real account.
+const servers = new Map();
+ctx.provide('tools', {});
+ctx.provide('mcpManager', {
+  register(name, entry) {
+    assert.ok(!servers.has(name));
+    servers.set(name, entry);
+    return () => servers.delete(name);
+  },
+  list: () => [
+    {
+      name: 'parallel_account',
+      status: { state: 'waiting-authorization', reason: 'missing' },
+    },
+  ],
+});
+const managed = await ctx.plugin(plugin, { apiKey: '' });
+assert.equal(
+  servers.get('parallel_account')?.oauth.credentialKey,
+  'mcp-client/parallel-dsh'
 );
-
+assert.equal(servers.get('parallel_free')?.toolLoading, 'on-demand');
+assert.deepEqual((await ctx.skills.list()).map((s) => s.name).sort(), [
+  'parallel-check-docs',
+  'parallel-monitor',
+  'parallel-research',
+  'parallel-verify-claims',
+]);
+await managed.dispose();
+assert.deepEqual(await ctx.skills.list(), []);
+await ctx.fiber.dispose();
 process.stdout.write(
-  `packed profile valid: ${JSON.stringify({ version: pluginPackage.version, shared: Object.keys(resolutions) })}\n`
+  'Packed profile registered both providers, managed servers and four skills.\n'
 );
