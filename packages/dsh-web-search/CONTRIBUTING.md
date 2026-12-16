@@ -5,7 +5,7 @@
 Keep the native search and fetch providers independently selectable.
 Installing the package must preserve the user's existing choices. Native web skills
 should respect those choices. All skills and managed servers must unload
-with the plugin. Test against the exact supported Harness version.
+with the plugin. Test the same tarball on each supported Harness version.
 
 ## Set up
 

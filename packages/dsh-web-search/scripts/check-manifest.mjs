@@ -29,18 +29,17 @@ assert.deepEqual(manifest.dependencies, {
   'ipaddr.js': '2.3.0',
   'parallel-web': '1.3.0',
 });
+const supportedHarness = '0.3.0-rc.2 || 0.3.0-rc.3';
+assert.equal(manifest.engines.dsh, supportedHarness);
 assert.deepEqual(manifest.peerDependencies, {
-  '@deepseek-ai/cordis': '4.2.0',
-  '@deepseek-ai/dsh-launch-environment': '0.3.0-rc.2',
-  '@deepseek-ai/dsh-skill': '0.3.0-rc.2',
-  '@deepseek-ai/dsh-web': '0.3.0-rc.2',
+  '@deepseek-ai/cordis': '4.2.0 || 4.2.1',
+  '@deepseek-ai/dsh-launch-environment': supportedHarness,
+  '@deepseek-ai/dsh-skill': supportedHarness,
+  '@deepseek-ai/dsh-web': supportedHarness,
 });
-for (const [name, version] of Object.entries(manifest.peerDependencies)) {
-  assert.equal(
-    manifest.devDependencies[name],
-    version,
-    `${name} must have a matching exact development dependency`
-  );
+// Compile against the oldest supported host. CI loads the tarball on both.
+for (const [name, range] of Object.entries(manifest.peerDependencies)) {
+  assert.equal(manifest.devDependencies[name], range.split(' || ')[0], name);
 }
 assert.equal(manifest.devDependencies['@deepseek-ai/dsh'], '0.3.0-rc.2');
 assert.equal(manifest.devDependencies['@deepseek-ai/dsh-llm'], '0.3.0-rc.2');
@@ -89,10 +88,6 @@ assert.equal(
   'default' in built,
   false,
   'the Cordis namespace plugin must not have a default export'
-);
-assert.equal(
-  manifest.engines.dsh,
-  manifest.devDependencies['@deepseek-ai/dsh']
 );
 for (const lang of ['en', 'zh']) {
   const { meta } = JSON.parse(
