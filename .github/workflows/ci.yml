@@ -177,6 +177,15 @@ jobs:
             --after "$dsh_home/after.yml" \
             --removed "$dsh_home/removed.yml"
 
+          # Load the same tarball on the newer host without resolving peers
+          # from the workspace's older development runtime.
+          npm install --prefix "$pack_dir" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.3
+          DSH_HOME="$dsh_home/newer" "$pack_dir/node_modules/.bin/dsh" \
+            plugin --profile web add "$artifact"
+          cp packages/dsh-web-search/scripts/verify-packed-profile.mjs "$pack_dir/"
+          node "$pack_dir/verify-packed-profile.mjs" \
+            --dsh-home "$dsh_home/newer" --expected-version "$version"
+
       # The preview plugin still targets the earlier, incompatible DSH runtime.
       - name: Verify packed Responses preview on its supported Harness
         shell: bash

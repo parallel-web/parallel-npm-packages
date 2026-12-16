@@ -52,7 +52,11 @@ assert.deepEqual(manifest.repository, {
 });
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies['parallel-web'], '1.3.0');
-assert.equal(manifest.peerDependencies['@deepseek-ai/dsh-web'], '0.3.0-rc.2');
+assert.equal(manifest.engines.dsh, '0.3.0-rc.2 || 0.3.0-rc.3');
+assert.equal(
+  manifest.peerDependencies['@deepseek-ai/dsh-web'],
+  manifest.engines.dsh
+);
 
 const combinedPublicText = entries
   .filter((entry) => /\.(?:js|d\.ts|md|yml|json)$/.test(entry))

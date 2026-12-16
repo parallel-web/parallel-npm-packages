@@ -7,30 +7,23 @@ You can also select Parallel independently for the native `web_search` and
 
 [简体中文](docs/start.zh.md) · [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart)
 
-## Try the local build
+## Install
 
-This checkout targets **DeepSeek Harness 0.3.0-rc.2**. The package version
-printed on a local build may also exist on npm. Use your freshly built tarball
-for these tests. The older registry build has different requirements and features.
-
-Use Node.js `^24.22.3 || >=26.13.1`, the repository's pinned pnpm, and a
-configured model in Harness. From the monorepo root, run
-
-```sh
-corepack enable
-pnpm install --frozen-lockfile --filter @parallel-web/dsh-web-search...
-pack_dir="$(mktemp -d)"
-pnpm --dir packages/dsh-web-search pack --pack-destination "$pack_dir"
-ls "$pack_dir"/*.tgz
-```
-
-In **Plugins → Add plugin**, enter the absolute path to the local `.tgz`.
+Use DeepSeek Harness **0.3.0-rc.2** or **0.3.0-rc.3**, Node.js
+`^24.22.3 || >=26.13.1` and a configured model. Once the release candidate
+is on npm, add `@parallel-web/dsh-web-search@0.1.0-rc.1` in **Plugins → Add plugin**.
 For the Web profile you can also run
 
 ```sh
-npx --yes @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web add "$pack_dir"/*.tgz
-npx --yes @deepseek-ai/dsh@0.3.0-rc.2 web
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web add @parallel-web/dsh-web-search@0.1.0-rc.1
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 web
 ```
+
+To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact) before
+release, replace the plugin package name and version with the absolute path
+to the `.tgz` file.
+
+## Select Parallel
 
 Type **/parallel-setup both** in a chat to select both providers. Use **/parallel-setup search**
 or **/parallel-setup fetch** to change just one. **/parallel-setup status** shows the current choices.
@@ -44,7 +37,7 @@ any competing plugin's forced provider takeover if it overrides your choice.
 
 ### Try it
 
-- Can I use DeepSeek Harness 0.3.0-rc.2 on Node 22? Find the official package manifest and cite the exact requirement.
+- Can I use DeepSeek Harness 0.3.0-rc.3 on Node 22? Find the official package manifest and cite the exact requirement.
 - Verify this claim against original sources. Does installing a new search plugin always make it the default in Harness?
 - 请阅读 https://orimi.com/pdf-test.pdf ，引用正文第一句话，并附上原文链接。
 - Prepare a short research brief comparing how PostgreSQL and SQLite report inserted and updated rows. Reconcile the official docs.
@@ -71,7 +64,7 @@ two native web skills still work. Use Web or Desktop for the full experience.
 ### Headless
 
 The default headless profile has native web providers and skills. To enable
-the MCP catalog too, install the same tarball with `plugin --profile headless add`
+the MCP catalog too, install the plugin with `plugin --profile headless add`
 and add these rows to `profiles/headless/cordis.patch.yml` if the manager
 is absent. Use `PARALLEL_API_KEY` for account tools in this profile.
 
@@ -146,7 +139,7 @@ back to the previous choice and save. A missing provider can remain pinned
 after uninstall. Then remove the plugin in **Plugins** or run
 
 ```sh
-npx --yes @deepseek-ai/dsh@0.3.0-rc.2 plugin --profile web remove @parallel-web/dsh-web-search
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web remove @parallel-web/dsh-web-search
 ```
 
 See [Contributing](CONTRIBUTING.md) for verification steps and [Security](SECURITY.md)
