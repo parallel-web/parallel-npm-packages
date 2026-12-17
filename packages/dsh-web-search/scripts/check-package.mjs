@@ -26,6 +26,7 @@ assert.deepEqual(files, [
   'LICENSE',
   'README.md',
   'SECURITY.md',
+  'client.js',
   'cordis.patch.yml',
   'docs/start.md',
   'docs/start.zh.md',

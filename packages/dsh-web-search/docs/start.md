@@ -1,13 +1,17 @@
-## Get started
+## Choose your web tools
 
-Type **/parallel-setup both** in a chat to use Parallel for search and page reading. Use **/parallel-setup fetch** to keep your current search engine. Check your selection with **/parallel-setup status** or change either provider in **Plugins → Web search and fetch**.
+Select **Set up Parallel** above. Choose **Both**, **Search only** or **Fetch only** to change this profile. **Keep current** leaves your providers alone. **Undo** restores the last change while the dialog is open.
 
-Try “Can we upgrade to Vite 7 on Node 20.18?” or “Compare the latest stable releases of two libraries for a migration.”
+Try **Test with docs.parallel.ai** while signed out. It reads the public MCP guide directly, even if your chat uses other providers. No model call or sign-in needed.
 
-## Connect to Parallel
+In chat, use **/parallel-setup status** to check providers. If a choice changes back, disable forced takeover in the other plugin and reselect it. You can also use **/parallel-setup both**, **search** or **fetch**.
 
-Free tools include web search, page reading, Decisions, image search and specialized data sources. Connect for research, monitoring and higher limits on account tools. API keys use your account automatically. Account usage can incur charges. Model access is separate.
+## Try asking
 
-## What gets sent
+- Can I run Vite 7 on Node 20.18? Search the official release notes and quote the requirement.
+- Read https://docs.parallel.ai/integrations/mcp/quickstart and list three tools I can use without signing in.
+- Compare SQLite and PostgreSQL RETURNING support for updates. Cite both manuals.
 
-Selected tools send queries, URLs or task inputs to Parallel. Keep private information and credentials out of requests. Creating or cancelling a monitor and submitting feedback require approval. Disconnecting or uninstalling leaves monitors running. Switch providers back before removing Parallel.
+## Access and privacy
+
+Free access has limits. Connect for research and monitoring. Keys and connected accounts may incur charges. Model usage is separate. Keep private information out of queries, URLs and task inputs sent to Parallel. Feedback and monitor changes require approval. Cancel monitors separately and restore providers in **Web search and fetch** before uninstalling.

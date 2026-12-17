@@ -18,9 +18,11 @@
       "default": "./lib/index.js"
     },
     "./package.json": "./package.json",
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./client": "./client.js"
   },
   "files": [
+    "client.js",
     "lib/index.js",
     "lib/index.d.ts",
     "cordis.patch.yml",
@@ -51,6 +53,16 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
     }
   },
   "scripts": {
@@ -59,7 +71,7 @@
     "check:manifest": "node scripts/check-manifest.mjs",
     "check:package": "node scripts/check-package.mjs",
     "clean": "rm -rf lib",
-    "lint": "oxlint src tests scripts tsdown.config.ts vitest.e2e.config.ts",
+    "lint": "oxlint client.js src tests scripts tsdown.config.ts vitest.e2e.config.ts",
     "prepare": "pnpm run build",
     "test": "vitest run --exclude tests/live-search.e2e.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",

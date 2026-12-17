@@ -23,15 +23,29 @@ To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact), replace
 
 ## Select Parallel
 
-Type **/parallel-setup both** in a chat to select both providers. Use **/parallel-setup search**
-or **/parallel-setup fetch** to change just one. **/parallel-setup status** shows the current choices.
-These commands apply to the current profile.
+Open **Plugins → Parallel → Set up Parallel** in Web or Desktop. Installation
+keeps your profile settings. Choose **Both**, **Search only**, **Fetch only**
+or **Keep current**. Changing one tool preserves the other. Use **Undo**
+before closing or restore the previous choices in **Plugins → Web search and fetch**.
 
-Alternatively, in **Plugins → Web search and fetch**, choose **Parallel** for search, fetch
-or both, then **Save**. A fresh install leaves existing provider settings
-alone. After upgrading a previous version, recheck the selections. If you
-use another plugin for search, leave its search provider selected. Disable
-any competing plugin's forced provider takeover if it overrides your choice.
+**Test with docs.parallel.ai** runs a command in the current chat. It sends the
+public MCP quickstart URL and a random session ID to Parallel and checks for
+“Parallel MCP Server” in the page text. It skips configured keys and connected
+accounts. This checks free access directly, independently of native routing.
+If the check fails, check connectivity to mcp.parallel.ai and wait for any
+reported retry interval. A changed guide can also fail the check.
+
+Without the dialog, run **/parallel-setup both**, **/parallel-setup search**
+or **/parallel-setup fetch** in chat. **/parallel-setup status** checks
+settings without changing them. **/parallel-setup test** runs the free check.
+Append ` zh` for Chinese responses. In an empty chat, command results may
+remain hidden until the first conversation turn.
+
+Check status after upgrades or restarts. Explicit pins take precedence
+over environment defaults. Automatic search depends on the model route
+and available providers. Registration alone cannot confirm readiness.
+If your selection changes back, disable forced takeover in the competing
+plugin (for example, Free Search’s forced fetch option), then select again.
 
 ### Try it
 
@@ -43,10 +57,10 @@ any competing plugin's forced provider takeover if it overrides your choice.
 
 ### Tools and skills
 
-| Access | Tools available on demand |
-| --- | --- |
-| Free with limits | `web_search`, `web_fetch`, `image_search`, `web_decisions`, `find_verticals`, `search_vertical`, `send_feedback` |
-| Additional account tools | `web_research`, `web_monitor_create`, `web_monitor_list`, `web_monitor_events`, `web_monitor_cancel` |
+| Access                   | Tools available on demand                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Free with limits         | `web_search`, `web_fetch`, `image_search`, `web_decisions`, `find_verticals`, `search_vertical`, `send_feedback` |
+| Additional account tools | `web_research`, `web_monitor_create`, `web_monitor_list`, `web_monitor_events`, `web_monitor_cancel`             |
 
 Harness shows a loader for the active catalog. It loads the server's
 current schemas, including advanced options such as multi-URL fetch.

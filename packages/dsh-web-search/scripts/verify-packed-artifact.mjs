@@ -30,6 +30,7 @@ assert.deepEqual(entries, [
   'package/LICENSE',
   'package/README.md',
   'package/SECURITY.md',
+  'package/client.js',
   'package/cordis.patch.yml',
   'package/docs/start.md',
   'package/docs/start.zh.md',
