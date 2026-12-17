@@ -2,6 +2,10 @@ declare const __PACKAGE_VERSION__: string;
 
 import Parallel from 'parallel-web';
 
+export function getParallelApiBaseUrl() {
+  return process.env.PARALLEL_BASE_URL || 'https://api.parallel.ai';
+}
+
 export interface ParallelSearchInput {
   objective: string;
   search_queries: string[];
@@ -20,6 +24,7 @@ export interface ParallelExtractInput {
 function createParallelClient(apiKey: string) {
   return new Parallel({
     apiKey,
+    baseURL: getParallelApiBaseUrl(),
     defaultHeaders: {
       'X-Tool-Calling-Package': `npm:@parallel-web/pi-extension/v${__PACKAGE_VERSION__ ?? '0.0.0'}`,
     },

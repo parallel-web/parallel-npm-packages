@@ -1,13 +1,14 @@
 {
   "name": "@parallel-web/dsh-web-search",
-  "description": "Parallel Search provider for DeepSeek Harness",
-  "version": "0.1.0-rc.0",
+  "description": "Parallel for DeepSeek Harness. Search, read, research, make decisions and monitor the web.",
+  "version": "0.1.0",
   "author": "Parallel Web",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.3.0-rc.2 || 0.3.0-rc.3"
   },
   "main": "./lib/index.js",
   "types": "./lib/index.d.ts",
@@ -16,12 +17,16 @@
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib/index.js",
     "lib/index.d.ts",
     "cordis.patch.yml",
+    "icon.png",
+    "locale/*.json",
+    "docs/*.md",
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
@@ -39,7 +44,9 @@
     "deepseek-harness",
     "dsh-plugin",
     "parallel-search",
-    "web-search"
+    "web-search",
+    "web-fetch",
+    "fact-checking"
   ],
   "dsh": {
     "bundle": {
@@ -56,30 +63,41 @@
     "prepare": "pnpm run build",
     "test": "vitest run --exclude tests/live-search.e2e.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:harness": "node scripts/test-harness.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.0.1",
-    "@deepseek-ai/dsh-launch-environment": "0.1.0-rc.6",
-    "@deepseek-ai/dsh-web": "0.1.0-rc.6"
+    "@deepseek-ai/cordis": "4.2.0 || 4.2.1",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.2 || 0.3.0-rc.3",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.2 || 0.3.0-rc.3",
+    "@deepseek-ai/dsh-web": "0.3.0-rc.2 || 0.3.0-rc.3"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.18.1",
+    "@deepseek-ai/schemastery": "3.20.0",
+    "eventsource-parser": "3.1.0",
+    "ipaddr.js": "2.3.0",
     "parallel-web": "1.3.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.1",
-    "@deepseek-ai/cordis-plugin-include": "1.0.6",
-    "@deepseek-ai/dsh": "0.1.0-rc.6",
-    "@deepseek-ai/dsh-launch-environment": "0.1.0-rc.6",
-    "@deepseek-ai/dsh-llm": "0.1.0-rc.6",
-    "@deepseek-ai/dsh-web": "0.1.0-rc.6",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/cordis-plugin-include": "1.2.0",
+    "@deepseek-ai/dsh": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-commands": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-mcp-account": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-mcp-manager": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-web": "0.3.0-rc.2",
     "@types/node": "26.2.0",
     "esbuild": "0.28.2",
-    "js-yaml": "4.2.0",
     "oxlint": "1.76.0",
     "tsdown": "0.22.2",
     "typescript": "6.0.3",
     "vitest": "4.1.8"
-  }
+  },
+  "icon": "./icon.png"
 }

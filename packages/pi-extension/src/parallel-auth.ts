@@ -3,13 +3,17 @@ import type {
   ExtensionContext,
 } from '@earendil-works/pi-coding-agent';
 import type {
-  ApiKeyCredential,
   AuthContext,
   AuthResult,
+  OAuthCredential,
   Provider,
   ProviderAuthInteraction,
 } from '@earendil-works/pi-ai';
-import { loginWithParallel as runParallelOAuth } from '@parallel-web/oauth';
+import {
+  loginWithParallelServiceKeys,
+  refreshParallelServiceKeys,
+} from '@parallel-web/oauth';
+import { getParallelApiBaseUrl } from './parallel-client.js';
 
 /** Provider id under which Pi stores the Parallel credential in its auth store. */
 export const PARALLEL_PROVIDER = 'parallel';
@@ -18,10 +22,14 @@ const API_KEY_ENV_VAR = 'PARALLEL_API_KEY';
 
 async function loginToParallel(
   interaction: ProviderAuthInteraction
-): Promise<ApiKeyCredential> {
+): Promise<OAuthCredential> {
   interaction.signal.throwIfAborted();
 
-  const { apiKey } = await runParallelOAuth({
+  const resource = new URL(getParallelApiBaseUrl()).origin;
+  const credentials = await loginWithParallelServiceKeys({
+    clientName: 'Parallel for Pi',
+    resource,
+    signal: interaction.signal,
     openBrowser: false,
     onAuthUrl: (url) => {
       interaction.notify({
@@ -46,22 +54,45 @@ async function loginToParallel(
   });
 
   interaction.signal.throwIfAborted();
-  return { type: 'api_key', key: apiKey };
+  return { type: 'oauth', ...credentials, resource };
+}
+
+function getCredentialResource(credential: OAuthCredential) {
+  const { resource } = credential;
+  if (
+    typeof resource !== 'string' ||
+    resource !== new URL(getParallelApiBaseUrl()).origin
+  ) {
+    throw new Error(
+      'Parallel OAuth credential is for a different API origin. Run `/login parallel` to sign in again.'
+    );
+  }
+  return resource;
+}
+
+async function refreshParallelAuth(
+  credential: OAuthCredential,
+  signal: AbortSignal
+): Promise<OAuthCredential> {
+  const resource = getCredentialResource(credential);
+  const { platformOrigin, refresh } = credential;
+  if (typeof platformOrigin !== 'string') {
+    throw new Error(
+      'Invalid Parallel OAuth credential. Run `/login parallel` to sign in again.'
+    );
+  }
+  return {
+    type: 'oauth',
+    ...(await refreshParallelServiceKeys({ platformOrigin, refresh }, signal)),
+    resource,
+  };
 }
 
 async function resolveParallelAuth(input: {
   ctx: AuthContext;
-  credential?: ApiKeyCredential;
   signal: AbortSignal;
 }): Promise<AuthResult | undefined> {
   input.signal.throwIfAborted();
-
-  if (input.credential?.key) {
-    return {
-      auth: { apiKey: input.credential.key },
-      source: 'stored credential',
-    };
-  }
 
   const envApiKey = await input.ctx.env(API_KEY_ENV_VAR);
   return envApiKey
@@ -70,8 +101,8 @@ async function resolveParallelAuth(input: {
 }
 
 /**
- * This provider only carries credentials. Pi owns auth.json, the login/logout
- * flows and environment fallback; every web tool reuses the resolved key.
+ * Pi owns auth.json and the login/logout flows. Every web tool reuses the
+ * resolved OAuth token or environment API key.
  */
 function createParallelProvider(): Provider {
   return {
@@ -80,8 +111,16 @@ function createParallelProvider(): Provider {
     auth: {
       apiKey: {
         name: 'Parallel',
-        login: loginToParallel,
         resolve: resolveParallelAuth,
+      },
+      oauth: {
+        name: 'Parallel',
+        login: loginToParallel,
+        refresh: refreshParallelAuth,
+        toAuth: async (credential) => {
+          getCredentialResource(credential);
+          return { apiKey: credential.access };
+        },
       },
     },
     getModels: () => [],

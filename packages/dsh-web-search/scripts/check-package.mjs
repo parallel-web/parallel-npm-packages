@@ -27,8 +27,13 @@ assert.deepEqual(files, [
   'README.md',
   'SECURITY.md',
   'cordis.patch.yml',
+  'docs/start.md',
+  'docs/start.zh.md',
+  'icon.png',
   'lib/index.d.ts',
   'lib/index.js',
+  'locale/en.json',
+  'locale/zh.json',
   'package.json',
 ]);
 process.stdout.write('package dry-run allowlist is valid\n');

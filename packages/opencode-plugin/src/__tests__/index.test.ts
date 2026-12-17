@@ -1,144 +1,252 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import type { Credential, Plugin } from '@opencode/plugin';
 
-type SchemaBuilder = Record<string, () => SchemaBuilder>;
+const mocks = vi.hoisted(() => ({
+  login: vi.fn(),
+  refresh: vi.fn(),
+  search: vi.fn(),
+  extract: vi.fn(),
+}));
 
-// Mock the @opencode-ai/plugin module since it has a broken dist
-vi.mock('@opencode-ai/plugin', () => {
-  // Create a chainable schema builder mock
-  const createChainableSchema = (): SchemaBuilder => {
-    const builder: SchemaBuilder = {} as SchemaBuilder;
-    const methods = ['string', 'array', 'object', 'optional', 'describe'];
-    methods.forEach((method) => {
-      builder[method] = () => builder;
-    });
-    return builder;
-  };
+vi.mock('@parallel-web/oauth', () => ({
+  loginWithParallelServiceKeys: mocks.login,
+  refreshParallelServiceKeys: mocks.refresh,
+}));
 
-  const schema = createChainableSchema();
-  return {
-    tool: Object.assign(
-      (config: {
-        description: string;
-        args: unknown;
-        execute: (...args: unknown[]) => unknown;
-      }) => ({
-        description: config.description,
-        args: config.args,
-        execute: config.execute,
-      }),
-      { schema }
-    ),
-  };
+vi.mock('../parallel-client.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../parallel-client.js')>()),
+  runParallelSearch: mocks.search,
+  runParallelExtract: mocks.extract,
+}));
+
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllEnvs();
 });
 
-describe('@parallel-web/opencode-plugin exports', () => {
-  describe('default export', () => {
-    it('should export a v1 PluginModule as default', async () => {
-      const module = await import('../index.js');
-      expect(module.default).toBeDefined();
-      expect(typeof module.default).toBe('object');
-      expect(typeof module.default.server).toBe('function');
-    });
+const platformOrigin = 'https://platform.example.test';
+const resource = 'https://api.parallel.ai';
 
-    it('should export ParallelWebPlugin as named export', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      expect(ParallelWebPlugin).toBeDefined();
-      expect(typeof ParallelWebPlugin).toBe('function');
-    });
+function accessToken(audience: string, id: string) {
+  return `header.${Buffer.from(JSON.stringify({ aud: audience, jti: id })).toString('base64url')}.signature`;
+}
 
-    it('default export server should be the same as ParallelWebPlugin', async () => {
-      const module = await import('../index.js');
-      expect(module.default.server).toBe(module.ParallelWebPlugin);
+function oauthCredential(access: string): Credential.OAuth {
+  return {
+    type: 'oauth',
+    methodID: 'parallel-browser' as Credential.OAuth['methodID'],
+    access,
+    refresh: 'refresh-1',
+    expires: Date.now() + 60_000,
+    metadata: { platformOrigin },
+  };
+}
+
+type Registration = {
+  integrationID: string;
+  method: { id: string; type: string; label: string };
+  authorize: (answer: unknown) => Promise<{
+    url: string;
+    mode: string;
+    callback: Promise<Credential.OAuth>;
+  }>;
+  refresh: (credential: Credential.OAuth) => Promise<Credential.OAuth>;
+};
+
+type Tool = {
+  name: string;
+  description: string;
+  input: {
+    '~standard': { validate: (value: unknown) => { issues?: unknown } };
+  };
+  options: { codemode: boolean };
+  execute: (input: unknown) => Promise<{ content: string }>;
+};
+
+async function setup(credential?: Credential.OAuth) {
+  vi.stubEnv('PARALLEL_API_KEY', '');
+  vi.stubEnv('PARALLEL_BASE_URL', '');
+  const plugin = (await import('../index.js')).default;
+  const integrations: Record<string, { name: string }> = {};
+  const methods: Registration[] = [];
+  const tools: Record<string, Tool> = {};
+  const context = {
+    integration: {
+      transform: async (fn: (editor: unknown) => void) =>
+        fn({
+          update: (id: string, update: (value: { name: string }) => void) => {
+            integrations[id] ??= { name: id };
+            update(integrations[id]);
+          },
+          method: { update: (input: Registration) => methods.push(input) },
+        }),
+      connection: {
+        active: vi.fn(async () => (credential ? { id: 'conn' } : undefined)),
+        resolve: vi.fn(async () => credential),
+      },
+    },
+    tool: {
+      transform: async (fn: (editor: unknown) => void) =>
+        fn({ add: (tool: Tool) => (tools[tool.name] = tool) }),
+    },
+  };
+  await plugin.setup(
+    context as unknown as Parameters<Plugin.Plugin['setup']>[0]
+  );
+  return { context, integrations, methods, tools };
+}
+
+describe('@parallel-web/opencode-plugin', () => {
+  it('exports an OpenCode v2 plugin definition', async () => {
+    const module = await import('../index.js');
+    expect(module.default.id).toBe('parallel-web');
+    expect(typeof module.default.setup).toBe('function');
+    expect(module.default).not.toHaveProperty('server');
+  });
+
+  it('registers the Parallel integration with a browser OAuth method', async () => {
+    const { integrations, methods } = await setup();
+    expect(integrations.parallel).toEqual({ name: 'Parallel' });
+    expect(methods).toHaveLength(1);
+    expect(methods[0].integrationID).toBe('parallel');
+    expect(methods[0].method).toEqual({
+      id: 'parallel-browser',
+      type: 'oauth',
+      label: 'Login with Parallel (browser)',
     });
   });
 
-  describe('plugin function', () => {
-    it('should return plugin config when called', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
+  it('registers direct (non-codemode) search and fetch tools with validated input', async () => {
+    const { tools } = await setup();
+    expect(Object.keys(tools).sort()).toEqual([
+      'parallel-fetch',
+      'parallel-search',
+    ]);
+    for (const tool of Object.values(tools)) {
+      expect(tool.description).toContain('Parallel');
+      expect(tool.options.codemode).toBe(false);
+    }
+    const validate = (name: string, value: unknown) =>
+      tools[name].input['~standard'].validate(value).issues;
+    expect(validate('parallel-fetch', { urls: ['https://a.test'] })).toBe(
+      undefined
+    );
+    expect(validate('parallel-fetch', {})).toBeDefined();
+    expect(validate('parallel-search', { objective: 'x' })).toBeDefined();
+  });
 
-      expect(pluginConfig).toBeDefined();
-      expect(typeof pluginConfig).toBe('object');
-    });
+  describe('OAuth', () => {
+    it('returns the authorize URL first and resolves the stored credential on callback', async () => {
+      const access = accessToken(resource, 'access-1');
+      mocks.login.mockImplementation(async (options) => {
+        options.onAuthUrl('https://platform.example.test/authorize', false);
+        return { access, refresh: 'refresh-1', expires: 123, platformOrigin };
+      });
+      const { methods } = await setup();
 
-    it('should register auth provider', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
+      const attempt = await methods[0].authorize({});
 
-      expect(pluginConfig.auth).toBeDefined();
-      expect(pluginConfig.auth?.provider).toBe('Parallel');
-      expect(pluginConfig.auth?.methods).toBeDefined();
-      expect(Array.isArray(pluginConfig.auth?.methods)).toBe(true);
-    });
-
-    it('should expose the browser login as an oauth method', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
-
-      // The browser flow must be `type: 'oauth'`; with `type: 'api'` OpenCode
-      // just prompts for a key instead of running the browser flow.
-      const browserMethod = pluginConfig.auth?.methods.find((method) =>
-        method.label.includes('browser')
+      expect(attempt.url).toBe('https://platform.example.test/authorize');
+      expect(attempt.mode).toBe('auto');
+      await expect(attempt.callback).resolves.toEqual({
+        type: 'oauth',
+        methodID: 'parallel-browser',
+        access,
+        refresh: 'refresh-1',
+        expires: 123,
+        metadata: { platformOrigin },
+      });
+      expect(mocks.login).toHaveBeenCalledWith(
+        expect.objectContaining({ resource, openBrowser: false })
       );
-      expect(browserMethod?.type).toBe('oauth');
+    });
 
-      const manualMethod = pluginConfig.auth?.methods.find((method) =>
-        method.label.includes('manually')
+    it('rejects registration errors before waiting for the authorize URL', async () => {
+      mocks.login.mockRejectedValue(new Error('registration failed'));
+      const { methods } = await setup();
+      await expect(methods[0].authorize({})).rejects.toThrow(
+        'registration failed'
       );
-      expect(manualMethod?.type).toBe('api');
     });
 
-    it('declares Parallel as a model-less provider so Provider.list does not crash', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
+    it('refreshes against the platform origin saved with the credential', async () => {
+      const next = accessToken(resource, 'access-2');
+      mocks.refresh.mockResolvedValue({
+        access: next,
+        refresh: 'refresh-2',
+        expires: 456,
+        platformOrigin,
+      });
+      const { methods } = await setup();
 
-      // Without a provider definition, OpenCode crashes building the unknown
-      // "Parallel" provider once a credential is stored. The empty `models`
-      // map keeps it out of the model picker.
-      const config = {} as Parameters<
-        NonNullable<typeof pluginConfig.config>
-      >[0];
-      await pluginConfig.config?.(config);
-      expect(config.provider?.['Parallel']).toBeDefined();
-      expect(config.provider?.['Parallel']?.models).toEqual({});
-    });
+      const refreshed = await methods[0].refresh(
+        oauthCredential(accessToken(resource, 'access-1'))
+      );
 
-    it('should register parallel-search and parallel-fetch tools', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
-
-      expect(pluginConfig.tool).toBeDefined();
-      expect(pluginConfig.tool?.['parallel-search']).toBeDefined();
-      expect(pluginConfig.tool?.['parallel-fetch']).toBeDefined();
+      expect(mocks.refresh).toHaveBeenCalledWith({
+        platformOrigin,
+        refresh: 'refresh-1',
+      });
+      expect(refreshed).toMatchObject({
+        access: next,
+        refresh: 'refresh-2',
+        expires: 456,
+      });
     });
   });
 
-  describe('tool definitions', () => {
-    it('parallel-search tool should have description and execute function', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
+  describe('tool auth', () => {
+    it('uses the resolved OAuth access token', async () => {
+      const access = accessToken(resource, 'access-1');
+      mocks.search.mockResolvedValue({ results: [] });
+      const { tools, context } = await setup(oauthCredential(access));
 
-      const searchTool = pluginConfig.tool?.['parallel-search'];
-      expect(searchTool).toBeDefined();
-      expect(searchTool?.description).toContain('Search');
-      expect(typeof searchTool?.execute).toBe('function');
+      await tools['parallel-search'].execute({
+        objective: 'Find docs',
+        search_queries: ['Parallel docs'],
+      });
+
+      expect(context.integration.connection.active).toHaveBeenCalledWith(
+        'parallel'
+      );
+      expect(mocks.search).toHaveBeenCalledWith(access, expect.anything());
     });
 
-    it('parallel-fetch tool should have description and execute function', async () => {
-      const { ParallelWebPlugin } = await import('../index.js');
-      const mockContext = {} as Parameters<typeof ParallelWebPlugin>[0];
-      const pluginConfig = await ParallelWebPlugin(mockContext);
+    it('prefers PARALLEL_API_KEY over a stored login', async () => {
+      mocks.extract.mockResolvedValue({ results: [] });
+      const { tools } = await setup(
+        oauthCredential(accessToken(resource, 'access-1'))
+      );
+      vi.stubEnv('PARALLEL_API_KEY', 'env-key');
 
-      const fetchTool = pluginConfig.tool?.['parallel-fetch'];
-      expect(fetchTool).toBeDefined();
-      expect(fetchTool?.description).toContain('Fetch');
-      expect(typeof fetchTool?.execute).toBe('function');
+      const result = await tools['parallel-fetch'].execute({
+        urls: ['https://example.test'],
+      });
+
+      expect(mocks.extract).toHaveBeenCalledWith('env-key', expect.anything());
+      expect(JSON.parse(result.content)).toEqual({ results: [] });
+    });
+
+    it('does not send a token to a different API origin', async () => {
+      const { tools } = await setup(
+        oauthCredential(accessToken(resource, 'access-1'))
+      );
+      vi.stubEnv('PARALLEL_BASE_URL', 'https://api.example.test');
+
+      await expect(
+        tools['parallel-fetch'].execute({ urls: ['https://example.test'] })
+      ).rejects.toThrow('Parallel authentication required');
+      expect(mocks.extract).not.toHaveBeenCalled();
+    });
+
+    it('asks for login when no credential exists', async () => {
+      const { tools } = await setup();
+      await expect(
+        tools['parallel-search'].execute({
+          objective: 'x',
+          search_queries: ['x'],
+        })
+      ).rejects.toThrow('opencode auth login parallel');
     });
   });
 });

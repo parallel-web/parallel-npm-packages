@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include';
-import yaml from 'js-yaml';
+import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include';
 
 function argument(name) {
   const index = process.argv.indexOf(name);
@@ -11,7 +10,7 @@ function argument(name) {
 }
 
 async function load(path) {
-  return yaml.load(await readFile(path, 'utf8'), { schema: entryListSchema });
+  return parseEntryYaml(await readFile(path, 'utf8'));
 }
 
 function flatten(entries) {
@@ -34,34 +33,20 @@ const before = flatten(await load(argument('--before')));
 const after = flatten(await load(argument('--after')));
 const removed = flatten(await load(argument('--removed')));
 
-for (const rows of [before, removed]) {
-  assert.deepEqual(one(rows, 'web'), {
-    id: 'web',
-    name: '@deepseek-ai/dsh-web',
-    config: { searchProvider: 'deepseek-official' },
-  });
-  assert.equal(
-    rows.some((row) => row?.id === 'web-search-parallel'),
-    false
-  );
-}
-
-assert.deepEqual(one(after, 'web'), {
-  id: 'web',
-  name: '@deepseek-ai/dsh-web',
-  config: { searchProvider: 'parallel' },
-});
+assert.deepEqual(one(before, 'web'), one(after, 'web'));
+assert.deepEqual(removed, before);
+assert.equal(
+  before.some((row) => row?.id === 'web-search-parallel'),
+  false
+);
 assert.deepEqual(one(after, 'web-search-parallel'), {
   id: 'web-search-parallel',
   name: '@parallel-web/dsh-web-search',
 });
-
-const toolBefore = one(before, 'tool-web');
-const toolAfter = one(after, 'tool-web');
-const toolRemoved = one(removed, 'tool-web');
-assert.deepEqual(toolAfter, toolBefore);
-assert.deepEqual(toolRemoved, toolBefore);
-
+assert.deepEqual(
+  after.filter((row) => row?.id !== 'web-search-parallel'),
+  before
+);
 process.stdout.write(
-  'profile overlay valid: deepseek-official -> parallel -> deepseek-official; tool-web preserved\n'
+  'Plugin added without changing the native tools or provider settings.\n'
 );

@@ -1,4 +1,6 @@
+import { isRecord, type TokenSource } from './access.ts';
 import { randomUUID } from 'node:crypto';
+import { callMcp, rateLimitMessage, requestOptions } from './transport.ts';
 import Parallel, {
   APIUserAbortError,
   type Parallel as ParallelTypes,
@@ -13,13 +15,14 @@ import type {
 
 export const PARALLEL_PROVIDER_ID = 'parallel';
 export const PARALLEL_API_ORIGIN = 'https://api.parallel.ai';
-const PARALLEL_SEARCH_MCP_URL = 'https://search.parallel.ai/mcp';
 export const DEFAULT_MAX_CHARS_TOTAL = 25_000;
 export const PARALLEL_SEARCH_MODES = ['turbo', 'basic', 'advanced'] as const;
 
 export type ParallelSearchMode = (typeof PARALLEL_SEARCH_MODES)[number];
 
 export interface ParallelSearchProviderOptions {
+  sessionId?: string;
+  tokenSource?: TokenSource;
   apiKey: string;
   mode?: ParallelSearchMode;
   maxCharsTotal: number;
@@ -48,12 +51,25 @@ const createProductionClient: SearchClientFactory = (apiKey) =>
 export class ParallelSearchProvider implements WebSearchProvider {
   readonly id = PARALLEL_PROVIDER_ID;
   private client: SearchClient | undefined;
-  private readonly sessionId = randomUUID();
+  private readonly sessionId: string;
+  readonly title = 'Parallel';
+  readonly description: { en: string; zh: string };
 
   constructor(
     private readonly options: ParallelSearchProviderOptions,
     private readonly createClient: SearchClientFactory = createProductionClient
-  ) {}
+  ) {
+    this.sessionId = options.sessionId ?? randomUUID();
+    this.description = options.apiKey
+      ? {
+          en: 'Send queries to Parallel Search using your API key. Charges apply.',
+          zh: '使用您的 API 密钥将查询发送至 Parallel Search，按用量计费。',
+        }
+      : {
+          en: 'Send queries to Parallel for web results with source links. Free with limits when signed out. Connected account usage may be billed.',
+          zh: '将查询发送至 Parallel，搜索网页并返回来源链接。未连接时免费且有额度限制，连接账号后可能产生费用。',
+        };
+  }
 
   available(): boolean {
     return (
@@ -74,18 +90,23 @@ export class ParallelSearchProvider implements WebSearchProvider {
     try {
       payload =
         this.options.apiKey.length === 0
-          ? await this.searchFreeMcp(request, signal)
+          ? await callMcp(
+              'web_search',
+              {
+                objective: request.query,
+                search_queries: [request.query],
+                session_id: this.sessionId,
+              },
+              this.sessionId,
+              signal,
+              this.options.tokenSource
+            )
           : await this.getClient().search(
               {
                 ...buildSearchBody(request, this.options),
                 session_id: this.sessionId,
               },
-              {
-                signal,
-                maxRetries: 0,
-                timeout: 60_000,
-                fetchOptions: { redirect: 'error' },
-              }
+              requestOptions(signal)
             );
     } catch (error: unknown) {
       if (signal?.aborted || error instanceof APIUserAbortError)
@@ -113,55 +134,6 @@ export class ParallelSearchProvider implements WebSearchProvider {
 
   private getClient(): SearchClient {
     return (this.client ??= this.createClient(this.options.apiKey));
-  }
-
-  private async searchFreeMcp(
-    request: WebSearchRequest,
-    signal?: AbortSignal
-  ): Promise<unknown> {
-    const timeout = AbortSignal.timeout(60_000);
-    const response = await fetch(PARALLEL_SEARCH_MCP_URL, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json, text/event-stream',
-        'Content-Type': 'application/json',
-      },
-      redirect: 'error',
-      signal:
-        signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: {
-          name: 'web_search',
-          arguments: {
-            objective: request.query,
-            search_queries: [request.query],
-            session_id: this.sessionId,
-          },
-        },
-      }),
-    });
-
-    if (!response.ok)
-      throw new Error(`Parallel Search MCP HTTP ${response.status}`);
-
-    const payload: unknown = await response.json();
-    if (!isRecord(payload))
-      throw new TypeError('MCP response must be an object');
-    if (isRecord(payload.error)) {
-      throw new Error(
-        typeof payload.error.message === 'string'
-          ? payload.error.message
-          : 'Parallel Search MCP returned an error'
-      );
-    }
-    if (!isRecord(payload.result) || payload.result.isError === true) {
-      throw new Error('Parallel Search MCP tool call failed');
-    }
-
-    return payload.result.structuredContent;
   }
 }
 
@@ -267,10 +239,6 @@ function optionalNonblankString(
   return value.trim().length === 0 ? undefined : value;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function isPositiveInteger(value: number): boolean {
   return Number.isInteger(value) && value > 0;
 }
@@ -294,9 +262,13 @@ function providerError(
   cause: unknown,
   apiKey: string
 ): WebError {
-  return new WebError(message, 'WEB_PROVIDER_ERROR', {
-    cause: safeDiagnostic(cause, apiKey),
-  });
+  return new WebError(
+    rateLimitMessage(cause, 'search') ?? message,
+    'WEB_PROVIDER_ERROR',
+    {
+      cause: safeDiagnostic(cause, apiKey),
+    }
+  );
 }
 
 /**

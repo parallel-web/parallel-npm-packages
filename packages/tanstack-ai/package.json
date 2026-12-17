@@ -49,9 +49,9 @@
     "zod": "^4.3.6"
   },
   "peerDependencies": {
-    "@tanstack/ai": "^0.63.0"
+    "@tanstack/ai": "^1.15.0"
   },
   "devDependencies": {
-    "@tanstack/ai": "0.63.0"
+    "@tanstack/ai": "1.15.0"
   }
 }

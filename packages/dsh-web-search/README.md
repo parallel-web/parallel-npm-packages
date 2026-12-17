@@ -1,174 +1,144 @@
-# Parallel Search for DeepSeek Harness
+# Parallel for DeepSeek Harness
 
-This plugin makes DeepSeek Harness's built-in `web_search` tool use
-[Parallel Search](https://docs.parallel.ai/search/search-quickstart). It does
-not add a new tool or provide `web_fetch`.
+Search documentation, read pages and PDFs, compare options, research a decision
+and monitor changes. Web and Desktop load Parallel’s unified MCP tools on demand.
+You can also select Parallel independently for the native `web_search` and
+`web_fetch` tools.
 
-## Quick start
+[简体中文](docs/start.zh.md) · [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart)
 
-You will need:
+## Install
 
-- Node.js 22.19 or later in the 22.x series, or Node.js 24 or newer;
-- pnpm 10 or newer;
-- a [DeepSeek API key](https://platform.deepseek.com/); and
-- optionally, a [Parallel API key](https://platform.parallel.ai/) for
-  authenticated Search API access.
-
-Check your installed versions:
+Use DeepSeek Harness **0.3.0-rc.2** or **0.3.0-rc.3**, Node.js
+`^24.22.3 || >=26.13.1` and a configured model. In **Plugins → Add plugin**,
+enter `@parallel-web/dsh-web-search`. For the Web profile you can also run
 
 ```sh
-node --version
-pnpm --version
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web add @parallel-web/dsh-web-search
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 web
 ```
 
-If pnpm is missing, install it:
+To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact), replace
+`@parallel-web/dsh-web-search` with the absolute path to the `.tgz` file.
 
-```sh
-npm install --global pnpm@10
+## Select Parallel
+
+Type **/parallel-setup both** in a chat to select both providers. Use **/parallel-setup search**
+or **/parallel-setup fetch** to change just one. **/parallel-setup status** shows the current choices.
+These commands apply to the current profile.
+
+Alternatively, in **Plugins → Web search and fetch**, choose **Parallel** for search, fetch
+or both, then **Save**. A fresh install leaves existing provider settings
+alone. After upgrading a previous version, recheck the selections. If you
+use another plugin for search, leave its search provider selected. Disable
+any competing plugin's forced provider takeover if it overrides your choice.
+
+### Try it
+
+- Can I use DeepSeek Harness 0.3.0-rc.3 on Node 22? Find the official package manifest and cite the exact requirement.
+- Verify this claim against original sources. Does installing a new search plugin always make it the default in Harness?
+- 请阅读 https://orimi.com/pdf-test.pdf ，引用正文第一句话，并附上原文链接。
+- Prepare a short research brief comparing how PostgreSQL and SQLite report inserted and updated rows. Reconcile the official docs.
+- Watch the official SQLite releases for new versions once a day.
+
+### Tools and skills
+
+| Access | Tools available on demand |
+| --- | --- |
+| Free with limits | `web_search`, `web_fetch`, `image_search`, `web_decisions`, `find_verticals`, `search_vertical`, `send_feedback` |
+| Additional account tools | `web_research`, `web_monitor_create`, `web_monitor_list`, `web_monitor_events`, `web_monitor_cancel` |
+
+Harness shows a loader for the active catalog. It loads the server's
+current schemas, including advanced options such as multi-URL fetch.
+Selecting a different native provider leaves the Parallel MCP tools available.
+The **parallel-check-docs** and **parallel-verify-claims** skills
+respect your native provider selections. **parallel-research** and
+**parallel-monitor** help with research briefs and recurring checks. The
+model decides when to load a skill or tool. Inspect its steps and sources.
+
+In custom hosts without the Harness MCP manager, the native providers and
+two native web skills still work. Use Web or Desktop for the full experience.
+
+### Headless
+
+The default headless profile has native web providers and skills. To enable
+the MCP catalog too, install the plugin with `plugin --profile headless add`
+and add these rows to `profiles/headless/cordis.patch.yml` if the manager
+is absent. Use `PARALLEL_API_KEY` for account tools in this profile.
+
+```yaml
+- id: credentials
+  disabled: false
+- insert:
+    - id: mcp-manager
+      name: '@deepseek-ai/dsh-mcp-manager'
+      inject: [credentials, mcpResources]
 ```
 
-### 1. Get DeepSeek Harness
+## Access and privacy
 
-Run the supported Harness version:
+With no key, choose **Plugins → Parallel → Connect to Parallel** to sign in
+using your browser, or skip this step to use free access. Harness manages
+OAuth credentials, refresh and sign-out. Connecting applies account limits
+and possible charges to both MCP tools and selected native providers.
+Signing out removes the local grant and returns to free access.
 
-```sh
-npx --yes @deepseek-ai/dsh@0.1.0-rc.6 --version
-```
+Alternatively, set `PARALLEL_API_KEY` in the environment that launches
+Harness. Restart after changing it. A key takes precedence over OAuth
+and enables the full catalog. Native operations then use the Search and
+Extract APIs. Account usage can incur charges. Model usage is separate.
+Authenticated failures are never retried anonymously.
 
-You should see `0.1.0-rc.6`. You do not need to install `dsh` globally. Keep
-using the complete `npx` commands shown below.
+Harness asks before creating or permanently cancelling a monitor and
+before sending feedback to Parallel. Confirm the query, schedule or
+monitor ID first. **Monitors keep running after sign-out or uninstall.**
+Cancel unwanted monitors before disconnecting.
 
-DeepSeek Harness is still a developer preview, so later versions may need a
-plugin update.
+Selected tools send public queries, URLs or task inputs to Parallel.
+The providers send search terms or public URLs to Parallel with a random
+session identifier shared by both providers for the plugin instance.
+Harness may split one search into multiple queries. The plugin never sends
+the full conversation on its own. Keep sensitive details out of queries
+and URLs. Fetch strips fragments and blocks non-HTTP URLs, local addresses,
+embedded credentials and common signed query parameters. These checks
+cannot identify every secret. Use the built-in Direct fetch provider for
+private pages. The service may return cached text. A successful fetch
+reports HTTP 200 for extraction, which does not establish a live origin
+status. The plugin caps the returned text at 100,000 characters.
 
-### 2. Install the Parallel plugin
+Native requests use fixed endpoints at `https://mcp.parallel.ai/mcp` and
+`https://api.parallel.ai`. The plugin ignores `PARALLEL_BASE_URL`, rejects
+transport redirects and does not retry failed requests automatically.
+If you reach a limit, try again later or configure authenticated access.
 
-Install the plugin into the `web` profile:
+## Optional search settings
 
-```sh
-npx --yes @deepseek-ai/dsh@0.1.0-rc.6 \
-  plugin --profile web add \
-  @parallel-web/dsh-web-search@rc
-```
-
-The `@rc` suffix installs the current release candidate. After version `0.1.0`
-is stable, you can leave the suffix off.
-
-### 3. Start DeepSeek Harness
-
-The plugin works without a Parallel API key through the free Search MCP
-endpoint at `https://search.parallel.ai/mcp`. To use authenticated Search API
-access instead, make your Parallel API key available in the terminal where you
-will run Harness:
-
-```sh
-export PARALLEL_API_KEY="your-key"
-```
-
-Then start Harness:
-
-```sh
-npx --yes @deepseek-ai/dsh@0.1.0-rc.6 web
-```
-
-Open [http://127.0.0.1:3080](http://127.0.0.1:3080) in your browser. The first
-time you open Harness:
-
-1. Open **Settings → Models**.
-2. Add your DeepSeek API key.
-3. Choose a workspace.
-4. Start a new session.
-
-### 4. Try a web search
-
-You do not need to call a special Parallel tool. Ask Harness something that
-requires current information, for example:
-
-> Search the web for today's most important AI news and include links to your
-> sources.
-
-When Harness calls its built-in `web_search` tool, this plugin sends the search
-through Parallel.
-
-## Check that it worked
-
-Inspect the profile:
-
-```sh
-npx --yes @deepseek-ai/dsh@0.1.0-rc.6 \
-  --profile web --dump-config | \
-  grep -E 'searchProvider: parallel|web-search-parallel'
-```
-
-You should see `searchProvider: parallel` and a `web-search-parallel` entry.
-Seeing the built-in `web-search-deepseek` plugin as well is normal—the
-`searchProvider` setting decides which provider handles searches.
-
-For direct request evidence, start Harness with information-level Parallel
-logging:
-
-```sh
-PARALLEL_LOG=info npx --yes @deepseek-ai/dsh@0.1.0-rc.6 web
-```
-
-With a Parallel API key, a `web_search` call should show a successful request to
-`https://api.parallel.ai/v1/search`. Without a key, search requests use
-`https://search.parallel.ai/mcp` instead. Review logs before sharing them.
-
-## Optional settings
-
-The defaults work without extra configuration. To tune excerpt limits, edit
-`~/.dsh/profiles/web/cordis.patch.yml`. The `mode` setting applies only to
-authenticated Search API access:
+In your profile's `cordis.patch.yml`, add a row to its YAML list. The
+following example ignores a key in the launch environment. The plugin
+uses an active OAuth connection when present and free access otherwise.
 
 ```yaml
 - id: web-search-parallel
   config:
-    mode: turbo
+    apiKey: ''
     maxCharsTotal: 12000
     maxCharsPerResult: 2000
 ```
 
-| Setting | Default | What it controls |
-| --- | --- | --- |
-| `mode` | Parallel's `advanced` default | `turbo`, `basic`, or `advanced` search |
-| `maxCharsTotal` | `25000` | Total excerpt characters returned to Harness |
-| `maxCharsPerResult` | no limit | Excerpt characters kept for each result |
-
-Anonymous search applies excerpt limits locally, including the separators
-between excerpts. Authenticated search sends these limits to the Search API.
-
-Keep `PARALLEL_API_KEY` in the environment rather than putting it in this file,
-which is stored as readable text.
-
-Authenticated requests always use `https://api.parallel.ai`, and anonymous
-requests always use `https://search.parallel.ai/mcp`. The plugin ignores
-`PARALLEL_BASE_URL`.
-
-## If something goes wrong
-
-- **`pnpm` is not found:** run `npm install --global pnpm@10`.
-- **Port 3080 is already in use:** stop the older Harness process, then start
-  Harness again.
-- **Authenticated Parallel Search is unavailable:** confirm `PARALLEL_API_KEY`
-  is set in the same terminal that starts Harness. Remove the variable to use
-  free anonymous search instead.
+Omit `apiKey` to use the environment. Keep secrets out of readable profile
+files. The default search excerpt budget is 25,000 characters. With a key,
+`mode` accepts `turbo`, `basic` or `advanced`. Without a key the plugin
+applies the excerpt limits locally.
 
 ## Remove
 
+In **Web search and fetch**, first change each selected Parallel provider
+back to the previous choice and save. A missing provider can remain pinned
+after uninstall. Then remove the plugin in **Plugins** or run
+
 ```sh
-npx --yes @deepseek-ai/dsh@0.1.0-rc.6 \
-  plugin --profile web remove @parallel-web/dsh-web-search
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web remove @parallel-web/dsh-web-search
 ```
 
-Restart Harness after removing the plugin.
-
-## Development and security
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for local development, tests, and the
-packed-artifact review workflow. Report vulnerabilities according to
-[SECURITY.md](./SECURITY.md).
-
-For help, contact [support@parallel.ai](mailto:support@parallel.ai).
-
-MIT licensed.
+See [Contributing](CONTRIBUTING.md) for verification steps and [Security](SECURITY.md)
+to report an issue. For help, contact [support@parallel.ai](mailto:support@parallel.ai).

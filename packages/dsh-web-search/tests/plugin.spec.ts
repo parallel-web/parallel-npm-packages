@@ -233,7 +233,7 @@ describe('Parallel plugin registration', () => {
     });
   });
 
-  it('has a search-only namespace export surface', () => {
+  it('keeps the Cordis namespace export surface', () => {
     expect('default' in parallelPlugin).toBe(false);
     expect('fetch' in parallelPlugin).toBe(false);
     expect('registerFetchProvider' in parallelPlugin).toBe(false);

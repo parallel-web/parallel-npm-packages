@@ -73,6 +73,7 @@ describe('Parallel request mapping', () => {
     expect(search).toHaveBeenCalledOnce();
     expect(search.mock.calls[0]?.[1]).toEqual({
       signal: controller.signal,
+      headers: { 'User-Agent': expect.stringMatching(/^parallel-dsh\//) },
       maxRetries: 0,
       timeout: 60_000,
       fetchOptions: { redirect: 'error' },
@@ -229,7 +230,7 @@ describe('free Parallel MCP search', () => {
 
     expect(fetch).toHaveBeenCalledTimes(2);
     const [url, options] = fetch.mock.calls[0]!;
-    expect(url).toBe('https://search.parallel.ai/mcp');
+    expect(url).toBe('https://mcp.parallel.ai/mcp');
     expect(options).toMatchObject({
       method: 'POST',
       redirect: 'error',
@@ -262,6 +263,43 @@ describe('free Parallel MCP search', () => {
     expect(clientFactory).not.toHaveBeenCalled();
   });
 
+  it('returns the matching reply from the MCP event stream', async () => {
+    const encoder = new TextEncoder();
+    const reply = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        structuredContent: {
+          results: [
+            { url: 'https://example.test', excerpts: ['Useful excerpt'] },
+          ],
+        },
+      },
+    });
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encoder.encode(
+            ': ping\r\n\r\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\r\n\r\n'
+          )
+        );
+        controller.enqueue(encoder.encode('event: message\r\nda'));
+        controller.enqueue(encoder.encode(`ta: ${reply}\r\n\r\n`));
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(body, {
+        headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+      })
+    );
+    const provider = new ParallelSearchProvider({ ...baseOptions, apiKey: '' });
+
+    await expect(provider.search({ query: 'q' })).resolves.toEqual({
+      sources: [{ url: 'https://example.test', snippet: 'Useful excerpt' }],
+      truncated: false,
+    });
+  });
+
   it('maps free MCP HTTP failures to WEB_PROVIDER_ERROR', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response('rate limited', { status: 429 })
@@ -275,6 +313,24 @@ describe('free Parallel MCP search', () => {
       code: 'WEB_PROVIDER_ERROR',
       cause: { message: expect.stringContaining('429') },
     });
+  });
+
+  it.each([
+    ['120', 'Retry after 120 seconds.'],
+    ['0', 'Retry after 0 seconds.'],
+    ['12345 invalid', 'Try again later.'],
+    ['990000000000000001', 'Try again later.'],
+  ])('surfaces only numeric MCP retry delays (%s)', async (value, hint) => {
+    const send = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(null, { status: 429, headers: { 'retry-after': value } })
+      );
+    const provider = new ParallelSearchProvider({ ...baseOptions, apiKey: '' });
+    await expect(provider.search({ query: 'q' })).rejects.toMatchObject({
+      message: 'Parallel search rate limit reached (429). ' + hint,
+    });
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it('maps free MCP JSON-RPC failures to WEB_PROVIDER_ERROR', async () => {

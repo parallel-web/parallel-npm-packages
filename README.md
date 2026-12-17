@@ -6,7 +6,7 @@ Monorepo for @parallel-web npm packages.
 
 - [`@parallel-web/ai-sdk-tools`](./packages/ai-sdk-tools) - AI SDK tools for Parallel Web
 - [`@parallel-web/dsh-responses-subagent`](./packages/dsh-responses-subagent) - Parallel Responses research subagent for DeepSeek Harness
-- [`@parallel-web/dsh-web-search`](./packages/dsh-web-search) - Parallel Search provider for DeepSeek Harness
+- [`@parallel-web/dsh-web-search`](./packages/dsh-web-search) - Parallel for DeepSeek Harness, with native web tools, research and monitoring
 - [`@parallel-web/langchain`](./packages/langchain) - Parallel Search and Extract tools for LangChain (unpublished)
 - [`@parallel-web/opencode-plugin`](./packages/opencode-plugin) - Opencode plugin for Parallel Web
 - [`@parallel-web/pi-extension`](./packages/pi-extension) - Pi web search, fetch, and cited research tools
