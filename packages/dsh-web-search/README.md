@@ -10,18 +10,16 @@ You can also select Parallel independently for the native `web_search` and
 ## Install
 
 Use DeepSeek Harness **0.3.0-rc.2** or **0.3.0-rc.3**, Node.js
-`^24.22.3 || >=26.13.1` and a configured model. Once the release candidate
-is on npm, add `@parallel-web/dsh-web-search@0.1.0-rc.1` in **Plugins → Add plugin**.
-For the Web profile you can also run
+`^24.22.3 || >=26.13.1` and a configured model. In **Plugins → Add plugin**,
+enter `@parallel-web/dsh-web-search`. For the Web profile you can also run
 
 ```sh
-npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web add @parallel-web/dsh-web-search@0.1.0-rc.1
+npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web add @parallel-web/dsh-web-search
 npx --yes @deepseek-ai/dsh@0.3.0-rc.3 web
 ```
 
-To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact) before
-release, replace the plugin package name and version with the absolute path
-to the `.tgz` file.
+To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact), replace
+`@parallel-web/dsh-web-search` with the absolute path to the `.tgz` file.
 
 ## Select Parallel
 
