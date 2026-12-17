@@ -1,6 +1,6 @@
 # @parallel-web/ai-sdk-tools
 
-AI SDK tools for Parallel Web, built for Vercel's AI SDK v6.
+Use Parallel Search and Extract with Vercel's AI SDK v6 or v7.
 
 ## Installation
 
@@ -12,7 +12,7 @@ pnpm add ai @parallel-web/ai-sdk-tools
 yarn add ai @parallel-web/ai-sdk-tools
 ```
 
-> **Note:** This package requires AI SDK v6. If you're still on AI SDK v5, install the last v5-compatible release instead: `npm install @parallel-web/ai-sdk-tools@0.2.1`.
+> For AI SDK v5, use `@parallel-web/ai-sdk-tools@0.2.1`.
 
 ## Usage
 
