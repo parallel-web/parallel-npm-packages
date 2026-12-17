@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import source from '../package.json' with { type: 'json' };
 
 const tarballIndex = process.argv.indexOf('--tarball');
 assert.notEqual(
@@ -52,11 +53,8 @@ assert.deepEqual(manifest.repository, {
 });
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies['parallel-web'], '1.3.0');
-assert.equal(manifest.engines.dsh, '0.3.0-rc.2 || 0.3.0-rc.3');
-assert.equal(
-  manifest.peerDependencies['@deepseek-ai/dsh-web'],
-  manifest.engines.dsh
-);
+assert.equal(manifest.engines.dsh, source.engines.dsh);
+assert.deepEqual(manifest.peerDependencies, source.peerDependencies);
 
 const combinedPublicText = entries
   .filter((entry) => /\.(?:js|d\.ts|md|yml|json)$/.test(entry))
