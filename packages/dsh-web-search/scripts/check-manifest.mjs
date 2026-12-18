@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { minVersion } from 'semver';
 import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include';
 
 const manifest = JSON.parse(
@@ -29,17 +30,17 @@ assert.deepEqual(manifest.dependencies, {
   'ipaddr.js': '2.3.0',
   'parallel-web': '1.3.0',
 });
-const supportedHarness = '0.3.0-rc.2 || 0.3.0-rc.3';
+const supportedHarness = '>=0.3.0-rc.2 <0.3.1-0';
 assert.equal(manifest.engines.dsh, supportedHarness);
 assert.deepEqual(manifest.peerDependencies, {
-  '@deepseek-ai/cordis': '4.2.0 || 4.2.1',
+  '@deepseek-ai/cordis': '~4.2.0',
   '@deepseek-ai/dsh-launch-environment': supportedHarness,
   '@deepseek-ai/dsh-skill': supportedHarness,
   '@deepseek-ai/dsh-web': supportedHarness,
 });
 // Compile against the oldest supported host. CI loads the tarball on both.
 for (const [name, range] of Object.entries(manifest.peerDependencies)) {
-  assert.equal(manifest.devDependencies[name], range.split(' || ')[0], name);
+  assert.equal(manifest.devDependencies[name], minVersion(range).version, name);
 }
 assert.equal(manifest.devDependencies['@deepseek-ai/dsh'], '0.3.0-rc.2');
 assert.equal(manifest.devDependencies['@deepseek-ai/dsh-llm'], '0.3.0-rc.2');
