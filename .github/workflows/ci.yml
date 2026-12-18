@@ -84,6 +84,21 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Check packed tools with AI SDK v6 and v7
+        run: |
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          pnpm --dir packages/ai-sdk-tools pack --pack-destination "$scratch"
+          for version in 6.0.349 7.1.11; do
+            app="$scratch/$version"
+            mkdir "$app"
+            npm install --prefix "$app" --strict-peer-deps --ignore-scripts --no-audit --no-fund \
+              "$scratch"/*.tgz "ai@$version" @types/node@22
+            cp packages/ai-sdk-tools/integration-test/compatibility.mts "$app/"
+            pnpm exec tsc --strict --noEmit --skipLibCheck --target es2022 --module nodenext "$app/compatibility.mts"
+            node "$app/compatibility.mts"
+          done
+
   langchain-compatibility:
     name: LangChain Compatibility (Node 22.13)
     runs-on: ubuntu-latest

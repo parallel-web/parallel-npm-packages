@@ -1,7 +1,7 @@
 /**
  * @parallel-web/ai-sdk-tools
  *
- * AI SDK tools for Parallel Web (AI SDK v6)
+ * AI SDK tools for Parallel Web (AI SDK v6 and v7)
  *
  * For AI SDK v5 support, use a previous version of this package (see the README).
  */
