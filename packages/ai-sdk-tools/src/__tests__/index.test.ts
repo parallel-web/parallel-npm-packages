@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 describe('@parallel-web/ai-sdk-tools exports', () => {
   describe('default tools', () => {
@@ -109,14 +109,48 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
       expect(result.success).toBe(true);
     });
 
-    it('searchTool inputSchema should accept basic and advanced modes', async () => {
+    it('searchTool inputSchema should accept every v1 search mode', async () => {
       const { searchTool } = await import('../index.js');
-      for (const mode of ['basic', 'advanced'] as const) {
+      for (const mode of ['turbo', 'fast', 'basic', 'advanced'] as const) {
         const result = searchTool.inputSchema.safeParse({
           search_queries: ['some query'],
           mode,
         });
         expect(result.success).toBe(true);
+      }
+    });
+
+    it('searchTool inputSchema should reject unknown modes', async () => {
+      const { searchTool } = await import('../index.js');
+      const result = searchTool.inputSchema.safeParse({
+        search_queries: ['some query'],
+        mode: 'one-shot',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('searchTool and createSearchTool should send turbo/fast to the API', async () => {
+      process.env['PARALLEL_API_KEY'] ??= 'test-api-key';
+      const { searchTool, createSearchTool } = await import('../index.js');
+      const { Parallel } = await import('parallel-web');
+      const search = vi
+        .spyOn(Parallel.prototype, 'search')
+        .mockResolvedValue({ search_id: 's', results: [] } as never);
+      const options = { toolCallId: 't', messages: [] };
+      try {
+        await searchTool.execute!(
+          { search_queries: ['some query'], mode: 'turbo' },
+          options
+        );
+        expect(search.mock.calls[0][0]).toMatchObject({ mode: 'turbo' });
+
+        await createSearchTool({ mode: 'fast' }).execute!(
+          { search_queries: ['some query'] },
+          options
+        );
+        expect(search.mock.calls[1][0]).toMatchObject({ mode: 'fast' });
+      } finally {
+        search.mockRestore();
       }
     });
 
