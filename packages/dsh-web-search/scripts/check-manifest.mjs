@@ -54,6 +54,7 @@ assert.equal(
 );
 assert.equal(manifest.exports['./invariant'], undefined);
 assert.deepEqual(manifest.files, [
+  'client.js',
   'lib/index.js',
   'lib/index.d.ts',
   'cordis.patch.yml',

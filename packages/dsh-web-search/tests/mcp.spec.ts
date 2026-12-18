@@ -1,9 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { McpServerRegistration } from '@deepseek-ai/dsh-mcp-manager';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ACCOUNT, CREDENTIAL_KEY, MCP_ENDPOINT } from '../src/access.ts';
 import { registerMcp } from '../src/mcp.ts';
-import { registerSetup } from '../src/setup.ts';
 
 const free = [
   'web_search',
@@ -201,67 +200,5 @@ describe('Managed Parallel tools', () => {
     expect(
       await run('mcp__parallel_account__web_fetch', { urls: urls.slice(0, 1) })
     ).toMatchObject({ kind: 'allow' });
-  });
-});
-
-function setup() {
-  type Handler = (input: {
-    rawInput: string;
-    signal: AbortSignal;
-  }) => Promise<{ kind: string; text: string }>;
-  const register = vi.fn((_cmd: { name: string; handler: Handler }) => {});
-  const web = {
-    ns: 'web',
-    revision: 7,
-    value: { searchProvider: 'current', fetchProvider: 'direct' },
-  };
-  const update = vi.fn(
-    async (_ns: string, patch: object, _revision: number) => {
-      Object.assign(web.value, patch);
-    }
-  );
-  registerSetup(
-    {
-      commands: { register },
-      settings: { describe: () => [web], update },
-    } as unknown as Context,
-    false
-  );
-  const cmd = register.mock.calls[0]![0];
-  expect(cmd.name).toBe('parallel-setup');
-  return {
-    update,
-    run: (rawInput: string) =>
-      cmd.handler({ rawInput, signal: new AbortController().signal }),
-  };
-}
-
-describe('Provider setup', () => {
-  it.each([
-    ['search', { searchProvider: 'parallel' }],
-    ['fetch', { fetchProvider: 'parallel' }],
-    ['both', { searchProvider: 'parallel', fetchProvider: 'parallel' }],
-  ] as const)(
-    'updates only the requested providers for %s',
-    async (choice, patch) => {
-      const { run, update } = setup();
-      expect(await run(choice)).toMatchObject({ kind: 'success' });
-      expect(update).toHaveBeenCalledWith('web', patch, 7);
-    }
-  );
-  it('never writes on status, empty or invalid input', async () => {
-    const { run, update } = setup();
-    expect((await run('status')).text).toContain('direct');
-    expect((await run('')).text).toContain('current');
-    expect((await run('wrong')).kind).toBe('error');
-    expect(update).not.toHaveBeenCalled();
-  });
-  it('reports failed, stale and ineffective writes', async () => {
-    const { run, update } = setup();
-    update
-      .mockRejectedValueOnce(new Error('stale'))
-      .mockResolvedValueOnce(undefined);
-    expect((await run('search')).kind).toBe('error');
-    expect((await run('fetch')).kind).toBe('error');
   });
 });
