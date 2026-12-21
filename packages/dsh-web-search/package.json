@@ -37,6 +37,7 @@
   "publishConfig": {
     "access": "public"
   },
+  "homepage": "https://github.com/parallel-web/parallel-npm-packages/tree/main/packages/dsh-web-search#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/parallel-web/parallel-npm-packages.git",
