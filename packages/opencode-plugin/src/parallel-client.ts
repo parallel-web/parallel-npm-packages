@@ -5,12 +5,15 @@ import Parallel from 'parallel-web';
 export interface ParallelSearchInput {
   objective: string;
   search_queries: string[];
+  mode?: Parallel.SearchParams['mode'];
+  session_id?: string;
 }
 
 export interface ParallelExtractInput {
   urls: string[];
   objective?: string;
   search_queries?: string[];
+  session_id?: string;
 }
 
 function createParallelClient(apiKey: string) {
@@ -32,7 +35,8 @@ export async function runParallelSearch(
     {
       objective: input.objective,
       search_queries: input.search_queries,
-      mode: 'advanced',
+      mode: input.mode ?? 'fast',
+      session_id: input.session_id,
     },
     { signal }
   );
@@ -52,6 +56,7 @@ export async function runParallelExtract(
   return await client.extract(
     {
       urls: input.urls,
+      session_id: input.session_id,
       objective: input.objective,
       search_queries: input.search_queries,
     },

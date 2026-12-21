@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "parallel-web": "0.5.0",
+    "parallel-web": "^1.10.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {

@@ -202,8 +202,8 @@ importers:
   packages/opencode-plugin:
     dependencies:
       parallel-web:
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: ^1.10.0
+        version: 1.10.0
       zod:
         specifier: ^4.1.0
         version: 4.3.6
@@ -10124,6 +10124,9 @@ packages:
 
   parallel-web@0.5.0:
     resolution: {integrity: sha512-p3JR9ENwbXtQJFTn4rWrraYKzHISkG2lwoRmVQceEqepgMtpuE6v/BEMi4yAmGum6ejK2F4DDKLkcqeFxnqztg==}
+
+  parallel-web@1.10.0:
+    resolution: {integrity: sha512-wVG+efcqsS1CnznIHabso8mX0k+pJr+eTtpF2Inot5qaafmK+Xn7W5WGvyz2z4yuXGMMex2tmLceWuL70til4A==}
 
   parallel-web@1.3.0:
     resolution: {integrity: sha512-uCJxbjAU0ZMvXi0XHNSBY5B5r7SBAuTfYtkbiW+tQqRxAmq/FHZ/h57Q4zclnnX6CgTW+PQDk2NPH9Q7ULYbMw==}
@@ -23386,6 +23389,8 @@ snapshots:
   pako@0.2.9: {}
 
   parallel-web@0.5.0: {}
+
+  parallel-web@1.10.0: {}
 
   parallel-web@1.3.0: {}
 
