@@ -1,3 +1,4 @@
+import { asSchema } from 'ai';
 import { describe, it, expect } from 'vitest';
 
 describe('@parallel-web/ai-sdk-tools exports', () => {
@@ -34,7 +35,7 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
 
     it('createSearchTool should return a tool with execute function', async () => {
       const { createSearchTool } = await import('../index.js');
-      const customTool = createSearchTool({ mode: 'one-shot', max_results: 5 });
+      const customTool = createSearchTool({ mode: 'fast', max_results: 5 });
       expect(customTool).toBeDefined();
       expect(typeof customTool.execute).toBe('function');
       expect(customTool.description).toBeDefined();
@@ -52,7 +53,7 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
       const { createSearchTool } = await import('../index.js');
       const customTool = createSearchTool({
         apiKey: 'test-api-key',
-        mode: 'one-shot',
+        mode: 'turbo',
       });
       expect(customTool).toBeDefined();
       expect(typeof customTool.execute).toBe('function');
@@ -88,12 +89,12 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
   describe('v1 search schema', () => {
     it('searchTool inputSchema should require search_queries', async () => {
       const { searchTool } = await import('../index.js');
-      const missing = searchTool.inputSchema.safeParse({
+      const missing = await asSchema(searchTool.inputSchema).validate!({
         objective: 'find something',
       });
       expect(missing.success).toBe(false);
 
-      const empty = searchTool.inputSchema.safeParse({
+      const empty = await asSchema(searchTool.inputSchema).validate!({
         search_queries: [],
       });
       expect(empty.success).toBe(false);
@@ -101,7 +102,7 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
 
     it('searchTool inputSchema should accept null for optional fields', async () => {
       const { searchTool } = await import('../index.js');
-      const result = searchTool.inputSchema.safeParse({
+      const result = await asSchema(searchTool.inputSchema).validate!({
         search_queries: ['some query'],
         objective: null,
         mode: null,
@@ -109,32 +110,41 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
       expect(result.success).toBe(true);
     });
 
-    it('searchTool inputSchema should accept basic and advanced modes', async () => {
+    it('searchTool inputSchema should accept every v1 search mode', async () => {
       const { searchTool } = await import('../index.js');
-      for (const mode of ['basic', 'advanced'] as const) {
-        const result = searchTool.inputSchema.safeParse({
+      for (const mode of ['turbo', 'fast', 'basic', 'advanced'] as const) {
+        const result = await asSchema(searchTool.inputSchema).validate!({
           search_queries: ['some query'],
           mode,
         });
-        expect(result.success).toBe(true);
+        expect(result).toMatchObject({ success: true, value: { mode } });
       }
+    });
+
+    it('searchTool inputSchema should reject unknown modes', async () => {
+      const { searchTool } = await import('../index.js');
+      const result = await asSchema(searchTool.inputSchema).validate!({
+        search_queries: ['some query'],
+        mode: 'one-shot',
+      });
+      expect(result.success).toBe(false);
     });
 
     it('searchTool inputSchema should default mode to advanced', async () => {
       const { searchTool } = await import('../index.js');
-      const result = searchTool.inputSchema.safeParse({
+      const result = await asSchema(searchTool.inputSchema).validate!({
         search_queries: ['some query'],
       });
-      expect(result.success).toBe(true);
-      if (result.success) {
-        expect(result.data.mode).toBe('advanced');
-      }
+      expect(result).toMatchObject({
+        success: true,
+        value: { mode: 'advanced' },
+      });
     });
 
     it('createSearchTool inputSchema should accept null objective', async () => {
       const { createSearchTool } = await import('../index.js');
       const customTool = createSearchTool();
-      const result = customTool.inputSchema.safeParse({
+      const result = await asSchema(customTool.inputSchema).validate!({
         search_queries: ['some query'],
         objective: null,
       });
@@ -145,7 +155,7 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
   describe('v1 extract schema', () => {
     it('extractTool inputSchema should accept null objective', async () => {
       const { extractTool } = await import('../index.js');
-      const result = extractTool.inputSchema.safeParse({
+      const result = await asSchema(extractTool.inputSchema).validate!({
         urls: ['https://example.com'],
         objective: null,
       });
@@ -155,7 +165,7 @@ describe('@parallel-web/ai-sdk-tools exports', () => {
     it('createExtractTool inputSchema should accept null objective', async () => {
       const { createExtractTool } = await import('../index.js');
       const customTool = createExtractTool();
-      const result = customTool.inputSchema.safeParse({
+      const result = await asSchema(customTool.inputSchema).validate!({
         urls: ['https://example.com'],
         objective: null,
       });
