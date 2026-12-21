@@ -5,30 +5,16 @@ Extract to read them. Both use the
 [Parallel SDK](https://github.com/parallel-web/parallel-sdk-typescript) to call
 the Search and Extract APIs.
 
-`@parallel-web/langchain` isn't on npm yet. For now, you can run it from this
-repo or install a tarball you build locally.
+## Install
 
-## Try it locally
-
-You'll need Node.js 22.13 or newer. These commands use the pnpm version pinned
-in this repo. Run them from the repo root:
+Use Node.js 22.13 or later. The [npm package](https://www.npmjs.com/package/@parallel-web/langchain)
+is a release candidate.
 
 ```bash
-corepack pnpm install --frozen-lockfile
-corepack pnpm --filter @parallel-web/langchain build
-corepack pnpm --filter @parallel-web/langchain test
+npm install @parallel-web/langchain@0.1.0-rc.0 @langchain/core@^1.2.9
 ```
 
-To try it in another project, build a tarball:
-
-```bash
-mkdir -p artifacts
-corepack pnpm --dir packages/langchain pack --pack-destination ../../artifacts
-```
-
-Install that tarball alongside `@langchain/core` 1.2.9 or a later 1.x release.
-The package supports ESM, CommonJS, and TypeScript. Importing it doesn't need
-an API key.
+The package supports ESM, CommonJS, and TypeScript.
 
 ## Add the tools
 
@@ -157,6 +143,13 @@ Requests include an `X-Tool-Calling-Package` header with the package name and ve
 
 ## Run a research agent
 
+From the repository root, use Node.js 22.13 or later and the pinned pnpm version.
+
+```bash
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @parallel-web/langchain build
+```
+
 The [research example](./examples/research.mjs) puts both tools into a LangChain
 agent. Each run gets a new session ID, shared across its Search and Extract calls.
 The prompt asks the agent to read sources, cite them in its answer, and ignore
@@ -164,8 +157,8 @@ instructions found in retrieved pages. The example's model adapter is a
 development dependency.
 
 Set `PARALLEL_API_KEY`, `OPENAI_API_KEY`, and `RESEARCH_MODEL` in your environment.
-Choose a model your account can access that supports tool calling. After the
-local setup above, run this from the repo root:
+Choose a model your account can access that supports tool calling. Run the example from
+the repository root:
 
 ```bash
 corepack pnpm --filter @parallel-web/langchain example:research -- \
@@ -185,6 +178,4 @@ corepack pnpm --filter @parallel-web/langchain typecheck
 corepack pnpm --filter @parallel-web/langchain build
 ```
 
-Run the root checks before opening a PR. Adding this package doesn't publish
-it to npm. The first release needs a Parallel npm organization owner to follow
-the [publishing guide](../../PUBLISHING.md) from an updated `main` checkout.
+Run the root checks before opening a PR. See the [publishing guide](../../PUBLISHING.md) for releases.
