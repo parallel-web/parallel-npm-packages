@@ -27,5 +27,5 @@ For higher limits, set `PARALLEL_API_KEY` in the server process environment thro
 
 ```bash
 pnpm --dir packages/mcp pack --pack-destination "$PWD"
-npx --yes --package=./parallel-web-mcp-0.1.0.tgz parallel-mcp --version
+npx --yes --package="$PWD/parallel-web-mcp-0.1.0.tgz" parallel-mcp --version
 ```
