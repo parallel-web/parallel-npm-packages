@@ -1,6 +1,6 @@
 {
   "name": "@parallel-web/langchain",
-  "version": "0.1.0-rc.0",
+  "version": "0.1.0",
   "description": "Parallel Search and Extract tools for LangChain",
   "author": "Parallel Web",
   "license": "MIT",
