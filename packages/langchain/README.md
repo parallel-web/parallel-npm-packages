@@ -7,11 +7,10 @@ the Search and Extract APIs.
 
 ## Install
 
-Use Node.js 22.13 or later. The [npm package](https://www.npmjs.com/package/@parallel-web/langchain)
-is a release candidate.
+Use Node.js 22.13 or later. Install the [npm package](https://www.npmjs.com/package/@parallel-web/langchain) with LangChain Core.
 
 ```bash
-npm install @parallel-web/langchain@0.1.0-rc.0 @langchain/core@^1.2.9
+npm install @parallel-web/langchain @langchain/core@^1.2.9
 ```
 
 The package supports ESM, CommonJS, and TypeScript.
