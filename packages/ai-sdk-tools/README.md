@@ -25,7 +25,7 @@ Add `PARALLEL_API_KEY` obtained from [Parallel Platform](https://platform.parall
 **Input schema:**
 - `search_queries` (required): List of concise keyword search queries (3-6 words each, at least one, max 5). Provide 2-3 for best results.
 - `objective` (optional): Natural-language description of the underlying question or goal driving the search. Recommended alongside `search_queries` for best results.
-- `mode` (optional): `'advanced'` (default) for higher quality with advanced retrieval and compression, `'basic'` for extended snippets per result, `'fast'` for high-quality search with sub-second latency, or `'turbo'` for the lowest latency and cost
+- [`mode`](https://docs.parallel.ai/search/modes) (optional): Use `fast` for most agent searches, `turbo` for low-latency lookups in English or Japanese, `basic` for longer snippets, or `advanced` (default) for multi-hop research.
 
 ### Extract Tool
 
@@ -66,7 +66,9 @@ For more control over the tool configuration, use the factory functions to creat
 
 ### createSearchTool
 
-Create a search tool with custom defaults for `mode`, `max_chars_total`, `client_model`, and advanced settings (`max_results`, `excerpts`, `location`, `source_policy`, `fetch_policy`). Advanced settings are nested under `advanced_settings` in the v1 API; pass them as flat options here and they're assembled for you.
+Use `createSearchTool` to set the mode in your app. The model supplies only `search_queries` and an optional `objective`. If you omit `mode`, the tool uses `advanced`.
+
+Use `max_chars_total` to limit excerpt length across results and `client_model` to identify the model consuming them. The tool groups `max_results`, `location`, `source_policy`, and `fetch_policy` under `advanced_settings` for you.
 
 > **Best practice:** Use advanced settings only when strictly required — restrictive parameters such as `source_policy`, `location`, and `max_results` can unnecessarily limit results and reduce quality.
 
@@ -74,10 +76,8 @@ Create a search tool with custom defaults for `mode`, `max_chars_total`, `client
 import { createSearchTool } from '@parallel-web/ai-sdk-tools';
 
 const myCustomSearchTool = createSearchTool({
-  mode: 'fast',                // 'turbo' | 'fast' | 'basic' | 'advanced' (default); 'turbo' is the lowest latency
-  max_results: 5,              // Limit to 5 results (nested under advanced_settings)
-  client_model: 'gpt-4o',      // Optional: tailor result formatting to the consuming model
-  apiKey: 'your-api-key',      // Optional: pass an API key, falls back to PARALLEL_API_KEY env variable
+  mode: 'fast',
+  max_chars_total: 5000,
 });
 ```
 
