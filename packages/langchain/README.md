@@ -7,7 +7,8 @@ the Search and Extract APIs.
 
 ## Install
 
-Use Node.js 22.13 or later. Install the [npm package](https://www.npmjs.com/package/@parallel-web/langchain) with LangChain Core.
+Use Node.js 22.13 or later. From your project directory, install the
+[npm package](https://www.npmjs.com/package/@parallel-web/langchain) with LangChain Core.
 
 ```bash
 npm install @parallel-web/langchain @langchain/core@^1.2.9
@@ -18,7 +19,8 @@ The package supports ESM, CommonJS, and TypeScript.
 ## Add the tools
 
 Set `PARALLEL_API_KEY` on your server, or pass `apiKey` when you create a tool.
-Keep the key out of browser code.
+Keep the key out of browser code. Save the following as `search.mjs` and run
+`node search.mjs`.
 
 ```ts
 import { randomUUID } from 'node:crypto';
@@ -57,7 +59,7 @@ credentials and request settings; the model doesn't see those in its tool schema
 
 Calling `invoke(args)` returns text. If you pass a tool call with an ID, you
 get a `ToolMessage` with both the text and the full SDK response in `artifact`.
-This is LangChain's `content_and_artifact` format:
+Append this to `search.mjs` to try LangChain's `content_and_artifact` format:
 
 ```ts
 const message = await extract.invoke({
@@ -106,10 +108,11 @@ URLs, check them before calling the tool. When you request full content, it
 stays in the artifact. The text uses excerpts where available and falls back
 to full content when there are none.
 
-To set retries or timeouts, pass your own SDK client. Add `parallel-web` as a
-direct dependency of your app to use this example:
+To set retries or timeouts, install the SDK with `npm install parallel-web`
+and pass your own client:
 
 ```ts
+import { createSearchTool } from '@parallel-web/langchain';
 import { Parallel } from 'parallel-web';
 
 const client = new Parallel({
@@ -142,22 +145,23 @@ Requests include an `X-Tool-Calling-Package` header with the package name and ve
 
 ## Run a research agent
 
-From the repository root, use Node.js 22.13 or later and the pinned pnpm version.
+The example uses development dependencies. Clone the repository and build
+the package first.
 
 ```bash
+git clone https://github.com/parallel-web/parallel-npm-packages.git
+cd parallel-npm-packages
 corepack pnpm install --frozen-lockfile
 corepack pnpm --filter @parallel-web/langchain build
 ```
 
-The [research example](./examples/research.mjs) puts both tools into a LangChain
+The [research example](https://github.com/parallel-web/parallel-npm-packages/blob/main/packages/langchain/examples/research.mjs) puts both tools into a LangChain
 agent. Each run gets a new session ID, shared across its Search and Extract calls.
 The prompt asks the agent to read sources, cite them in its answer, and ignore
-instructions found in retrieved pages. The example's model adapter is a
-development dependency.
+instructions found in retrieved pages.
 
 Set `PARALLEL_API_KEY`, `OPENAI_API_KEY`, and `RESEARCH_MODEL` in your environment.
-Choose a model your account can access that supports tool calling. Run the example from
-the repository root:
+Choose a model that supports tool calling. From the repository root, run
 
 ```bash
 corepack pnpm --filter @parallel-web/langchain example:research -- \
@@ -177,4 +181,4 @@ corepack pnpm --filter @parallel-web/langchain typecheck
 corepack pnpm --filter @parallel-web/langchain build
 ```
 
-Run the root checks before opening a PR. See the [publishing guide](../../PUBLISHING.md) for releases.
+Run the root checks before opening a PR. See the [publishing guide](https://github.com/parallel-web/parallel-npm-packages/blob/main/PUBLISHING.md) for releases.
