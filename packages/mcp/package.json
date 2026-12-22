@@ -1,0 +1,44 @@
+{
+  "name": "@parallel-web/mcp",
+  "version": "0.1.0",
+  "description": "Parallel web search and page fetch for MCP clients that launch local stdio servers",
+  "license": "MIT",
+  "author": "Parallel Web",
+  "type": "module",
+  "bin": {
+    "parallel-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --clean",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepack": "pnpm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/parallel-web/parallel-npm-packages.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://docs.parallel.ai/integrations/mcp/quickstart",
+  "keywords": [
+    "parallel",
+    "mcp",
+    "web-search",
+    "web-fetch",
+    "stdio"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.6"
+  }
+}

@@ -1,16 +1,17 @@
 # Publishing Guide
 
-This monorepo tracks five publishable npm packages, each versioned, tagged, and released
-**independently**:
+Each package has its own version, tags, and release schedule.
 
 - `@parallel-web/ai-sdk-tools` — `packages/ai-sdk-tools`
 - `@parallel-web/dsh-responses-subagent` — `packages/dsh-responses-subagent`
 - `@parallel-web/dsh-web-search` — `packages/dsh-web-search`
+- [`@parallel-web/langchain`](./packages/langchain)
+- [`@parallel-web/mcp`](./packages/mcp)
 - `@parallel-web/opencode-plugin` — `packages/opencode-plugin`
 - `@parallel-web/pi-extension` — `packages/pi-extension`
 
-`@parallel-web/dsh-responses-subagent` has not yet been published. It can be installed only
-from a local tarball until an npm organization owner completes its reviewed first release.
+Install `@parallel-web/mcp` and `@parallel-web/dsh-responses-subagent` from local tarballs
+until an npm organization owner completes the first release of each package.
 
 (`@parallel-web/oauth` in `packages/parallel-oauth` is `private` — it is bundled into the
 OpenCode plugin and Pi extension at build time and is never published.)
