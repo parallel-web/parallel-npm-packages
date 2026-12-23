@@ -51,7 +51,7 @@
   },
   "dependencies": {
     "parallel-web": "^1.10.0",
-    "zod": "^4.1.0"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@opencode/plugin": "2.4.3",

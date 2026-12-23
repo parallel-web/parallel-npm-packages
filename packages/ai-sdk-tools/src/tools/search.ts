@@ -15,6 +15,8 @@ import type {
 import type { SourcePolicy } from 'parallel-web/resources/shared.mjs';
 import { parallelClient } from '../client.js';
 
+const searchModes = ['turbo', 'fast', 'basic', 'advanced'] as const;
+
 /**
  * Options for creating a custom search tool with code-supplied defaults.
  */
@@ -26,11 +28,10 @@ export interface CreateSearchToolOptions {
   apiKey?: string;
 
   /**
-   * Default search mode. 'basic' offers the lowest latency and works best with
-   * 2-3 high-quality search queries. 'advanced' provides higher quality with more
-   * advanced retrieval and compression. Defaults to 'advanced'.
+   * Search mode to use for every call. Defaults to 'advanced'.
+   * @see https://docs.parallel.ai/search/modes
    */
-  mode?: 'basic' | 'advanced';
+  mode?: (typeof searchModes)[number];
 
   /**
    * Upper bound on total characters across excerpts from all results. Defaults to
@@ -51,8 +52,7 @@ export interface CreateSearchToolOptions {
   max_results?: number;
 
   /**
-   * Excerpt settings for controlling excerpt length.
-   * Nested under advanced_settings in the v1 API.
+   * @deprecated Search ignores excerpt settings. Use max_chars_total instead.
    */
   excerpts?: ExcerptSettings;
 
@@ -84,7 +84,7 @@ const objectiveDescription = `Natural-language description of the underlying que
 
 const searchQueriesDescription = `List of concise keyword search queries, 3-6 words each, which may include search operators. At least one query is required; provide 2-3 for best results. Limited to 5 entries of 200 characters each.`;
 
-const modeDescription = `Search mode preset. "basic" offers the lowest latency and works best with 2-3 high-quality search queries, while "advanced" provides higher quality with more advanced retrieval and compression. Defaults to "advanced".`;
+const modeDescription = `Use "fast" for most searches, "turbo" for low-latency lookups in English or Japanese, "basic" for longer snippets, or "advanced" (default) for multi-hop research.`;
 
 /**
  * Build an advanced_settings object from code-supplied options, returning
@@ -124,7 +124,7 @@ Use the web search tool to search the web and access information from the web. T
       .describe(searchQueriesDescription),
     objective: z.string().nullable().optional().describe(objectiveDescription),
     mode: z
-      .enum(['basic', 'advanced'])
+      .enum(searchModes)
       .nullable()
       .optional()
       .default('advanced')
@@ -156,16 +156,15 @@ Use the web search tool to search the web and access information from the web. T
  * Factory function to create a search tool with custom defaults.
  *
  * Use this when you want to set defaults for mode, max_chars_total, client_model,
- * or advanced settings (max_results, excerpts, location, source_policy,
+ * or advanced settings (max_results, location, source_policy,
  * fetch_policy) in your code, so the LLM only needs to provide search_queries and
  * objective.
  *
  * @example
  * ```ts
  * const mySearchTool = createSearchTool({
- *   mode: 'basic',
- *   max_results: 5,
- *   excerpts: { max_chars_per_result: 5000 },
+ *   mode: 'fast',
+ *   max_chars_total: 5000,
  * });
  * ```
  */
