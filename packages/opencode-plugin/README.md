@@ -2,12 +2,9 @@
 
 OpenCode v2 plugin that adds `parallel-search` and `parallel-fetch` tools powered by [Parallel Web](https://parallel.ai)'s Search and Extract APIs.
 
-**Why use Parallel tools?**
+Search defaults to [fast mode](https://docs.parallel.ai/search/modes). Set `mode` to `turbo`, `basic`, or `advanced` for a different latency and quality tradeoff. Earlier versions used `advanced`.
 
-- More accurate and relevant search results
-- Intelligent content extraction that understands page structure
-- Extended excerpts optimized for LLM context windows
-- Faster and more reliable than built-in alternatives
+To read a result, pass its URL, the search queries, and the response’s `session_id` to `parallel-fetch`. Omit `session_id` when starting a new task.
 
 ## Installation
 ### 1. Add the plugin to your OpenCode config
