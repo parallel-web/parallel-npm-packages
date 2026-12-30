@@ -173,33 +173,27 @@ jobs:
 
           node packages/dsh-web-search/scripts/verify-packed-artifact.mjs \
             --tarball "$artifact"
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            --profile web --dump-config > "$dsh_home/before.yml"
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            plugin --profile web add "$artifact"
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            --profile web --dump-config > "$dsh_home/after.yml"
-          node packages/dsh-web-search/scripts/verify-packed-profile.mjs \
-            --dsh-home "$dsh_home" \
-            --expected-version "$version"
+          check_profile() {
+            local host="$1" cli="$1/node_modules/.bin/dsh"
+            local home="$dsh_home/$2"
+            mkdir -p "$home"
+            DSH_HOME="$home" "$cli" --profile web --dump-config > "$home/before.yml"
+            DSH_HOME="$home" "$cli" plugin --profile web add "$artifact"
+            DSH_HOME="$home" "$cli" --profile web --dump-config > "$home/after.yml"
+            node packages/dsh-web-search/scripts/verify-packed-profile.mjs \
+              --host-dir "$host" --dsh-home "$home" --expected-version "$version"
+            DSH_HOME="$home" "$cli" plugin --profile web remove @parallel-web/dsh-web-search
+            DSH_HOME="$home" "$cli" --profile web --dump-config > "$home/removed.yml"
+            node packages/dsh-web-search/scripts/verify-profile-overlay.mjs \
+              --before "$home/before.yml" --after "$home/after.yml" --removed "$home/removed.yml"
+          }
 
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            plugin --profile web remove @parallel-web/dsh-web-search
-          DSH_HOME="$dsh_home" pnpm --dir packages/dsh-web-search exec dsh \
-            --profile web --dump-config > "$dsh_home/removed.yml"
-          node packages/dsh-web-search/scripts/verify-profile-overlay.mjs \
-            --before "$dsh_home/before.yml" \
-            --after "$dsh_home/after.yml" \
-            --removed "$dsh_home/removed.yml"
-
-          # Load the same tarball on the newer host without resolving peers
-          # from the workspace's older development runtime.
-          npm install --prefix "$pack_dir" --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.3
-          DSH_HOME="$dsh_home/newer" "$pack_dir/node_modules/.bin/dsh" \
-            plugin --profile web add "$artifact"
-          cp packages/dsh-web-search/scripts/verify-packed-profile.mjs "$pack_dir/"
-          node "$pack_dir/verify-packed-profile.mjs" \
-            --dsh-home "$dsh_home/newer" --expected-version "$version"
+          check_profile packages/dsh-web-search workspace
+          for harness in 0.3.0-rc.3 0.4.0-rc.2; do
+            host="$pack_dir/$harness"
+            npm install --prefix "$host" --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh@$harness"
+            check_profile "$host" "$harness"
+          done
 
       # The preview plugin still targets the earlier, incompatible DSH runtime.
       - name: Verify packed Responses preview on its supported Harness

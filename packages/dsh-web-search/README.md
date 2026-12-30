@@ -9,16 +9,16 @@ You can also select Parallel independently for the native `web_search` and
 
 ## Install
 
-The plugin accepts DeepSeek Harness `>=0.3.0-rc.2 <0.3.1-0`. CI tests
-`0.3.0-rc.2` and `0.3.0-rc.3`.
+Use DeepSeek Harness `0.4.0-rc.2` or a later `0.4.0` build. The plugin also
+supports `0.3.0` builds starting with `0.3.0-rc.2`.
 
 You’ll need Node.js
 `^24.22.3 || >=26.13.1` and a configured model. In **Plugins → Add plugin**,
 enter `@parallel-web/dsh-web-search`. For the Web profile you can also run
 
 ```sh
-npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web add @parallel-web/dsh-web-search
-npx --yes @deepseek-ai/dsh@0.3.0-rc.3 web
+npx --yes @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile web add @parallel-web/dsh-web-search
+npx --yes @deepseek-ai/dsh@0.4.0-rc.2 web
 ```
 
 To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact), replace
@@ -154,7 +154,7 @@ back to the previous choice and save. A missing provider can remain pinned
 after uninstall. Then remove the plugin in **Plugins** or run
 
 ```sh
-npx --yes @deepseek-ai/dsh@0.3.0-rc.3 plugin --profile web remove @parallel-web/dsh-web-search
+npx --yes @deepseek-ai/dsh@0.4.0-rc.2 plugin --profile web remove @parallel-web/dsh-web-search
 ```
 
 See [Contributing](CONTRIBUTING.md) for verification steps and [Security](SECURITY.md)
