@@ -30,15 +30,15 @@ assert.deepEqual(manifest.dependencies, {
   'ipaddr.js': '2.3.0',
   'parallel-web': '1.3.0',
 });
-const supportedHarness = '>=0.3.0-rc.2 <0.3.1-0';
+const supportedHarness = '>=0.3.0-rc.2 <0.3.1-0 || >=0.4.0-rc.2 <0.4.1-0';
 assert.equal(manifest.engines.dsh, supportedHarness);
 assert.deepEqual(manifest.peerDependencies, {
-  '@deepseek-ai/cordis': '~4.2.0',
+  '@deepseek-ai/cordis': '~4.2.0 || ~4.3.0',
   '@deepseek-ai/dsh-launch-environment': supportedHarness,
   '@deepseek-ai/dsh-skill': supportedHarness,
   '@deepseek-ai/dsh-web': supportedHarness,
 });
-// Compile against the oldest supported host. CI loads the tarball on both.
+// Compile against the oldest supported host. CI loads the same tarball on newer hosts.
 for (const [name, range] of Object.entries(manifest.peerDependencies)) {
   assert.equal(manifest.devDependencies[name], minVersion(range).version, name);
 }

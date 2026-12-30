@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { satisfies } from 'semver';
 
 function argument(name) {
   const index = process.argv.indexOf(name);
@@ -19,11 +20,11 @@ const pluginManifest = profileRequire.resolve(
 const pluginPackage = profileRequire(pluginManifest);
 assert.equal(pluginPackage.version, expectedVersion);
 
-// In 0.3 the launcher provides peers through its module resolver. A bare
-// require from the profile does not see the Host's packages.
-const installAnchor = createRequire(import.meta.url).resolve(
-  '@deepseek-ai/dsh/package.json'
-);
+// Resolve against the host that installed this profile, even outside the workspace.
+const host = process.argv.includes('--host-dir')
+  ? createRequire(resolve(argument('--host-dir'), 'package.json'))
+  : createRequire(import.meta.url);
+const installAnchor = host.resolve('@deepseek-ai/dsh/package.json');
 const runtime = createRequire(installAnchor);
 const { PluginPackages, createRuntimeResolution, loadProfileDirectory } =
   await import(runtime.resolve('@deepseek-ai/dsh-app-boot'));
@@ -48,6 +49,15 @@ const plugin = await import(
 const base = createRequire(
   runtime.resolve('@deepseek-ai/dsh-base/package.json')
 );
+// pnpm cannot see peers supplied by Harness until the launcher loads them.
+for (const [name, range] of Object.entries(pluginPackage.peerDependencies)) {
+  const owner = name === '@deepseek-ai/dsh-web' ? base : runtime;
+  const { version } = owner(name + '/package.json');
+  assert.ok(
+    satisfies(version, range),
+    name + '@' + version + ' requires ' + range
+  );
+}
 const { default: web } = await import(base.resolve('@deepseek-ai/dsh-web'));
 const { default: skills } = await import(
   base.resolve('@deepseek-ai/dsh-skill')

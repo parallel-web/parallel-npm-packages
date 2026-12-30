@@ -5,8 +5,8 @@
 Keep the native search and fetch providers independently selectable.
 Installing the package must preserve the user's existing choices. Native web skills
 should respect those choices. All skills and managed servers must unload
-with the plugin. CI tests the same tarball on Harness `0.3.0-rc.2` and
-`0.3.0-rc.3`. The manifest also accepts later candidates and stable `0.3.0`.
+with the plugin. CI tests the same tarball on Harness `0.3.0-rc.2`,
+`0.3.0-rc.3` and `0.4.0-rc.2`.
 Before widening the range, add the new host to CI, verify the packed profile
 and check any peer warnings against the versions supplied by Harness.
 
