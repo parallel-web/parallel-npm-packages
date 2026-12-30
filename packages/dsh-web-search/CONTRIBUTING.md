@@ -68,6 +68,20 @@ The packed-profile check uses the Harness resolver to load the actual
 tarball against the installed Host. It checks registration, cancellation
 and disposal. The overlay check ensures the rest of the profile stays intact.
 
+## Verify the native Android panel
+
+1. Start the local engine in DSH Go 2.3.3 and note the current web providers.
+   Import the tarball from Downloads in **Settings → Plugins → Import from local file**.
+   Check the installed version. If DSH Go keeps an earlier local build, uninstall
+   that test build and import again. Use a disposable profile for this check.
+2. Open **All features → Set up Parallel**. Verify the existing providers,
+   choose **Use for search** and check that Fetch stayed unchanged.
+3. While signed out, tap **Test search**. Check the source URL, then use
+   **Open guide** to verify the Parallel MCP Server page in the browser.
+4. Force-stop DSH Go, reopen it and start the engine. Verify Search still
+   uses Parallel, then tap **Undo** and check both initial values. Repeat
+   with **Use for fetch** and **Use for both**, undoing each change.
+
 ## Live end-to-end test
 
 These tests are opt-in. Set `DEEPSEEK_API_KEY` in your environment for a

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { accountToken } from './access.ts';
 import { ParallelFetchProvider } from './fetch.ts';
 import { registerMcp } from './mcp.ts';
+import { registerGoSetup } from './go-setup.ts';
 import { registerSetup } from './setup.ts';
 import { registerSkills } from './skills.ts';
 import type { Context } from '@deepseek-ai/cordis';
@@ -63,6 +64,9 @@ export function apply(ctx: Context, config: ResolvedConfig): void {
     new ParallelFetchProvider(apiKey, sessionId, tokenSource)
   );
   ctx.inject(['skills'], registerSkills);
+  ctx.inject(['dshGo', 'settings'], (scope) =>
+    registerGoSetup(scope, !!apiKey)
+  );
   ctx.inject(['commands', 'settings'], (scope) =>
     registerSetup(scope, !!apiKey)
   );

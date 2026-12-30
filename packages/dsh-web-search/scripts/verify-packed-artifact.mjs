@@ -55,6 +55,7 @@ assert.deepEqual(manifest.repository, {
 assert.equal(manifest.dsh?.bundle?.patch, './cordis.patch.yml');
 assert.equal(manifest.dependencies['parallel-web'], '1.3.0');
 assert.equal(manifest.engines.dsh, source.engines.dsh);
+assert.deepEqual(manifest.dshGo, source.dshGo);
 assert.deepEqual(manifest.peerDependencies, source.peerDependencies);
 
 const combinedPublicText = entries
