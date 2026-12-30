@@ -7,7 +7,22 @@ You can also select Parallel independently for the native `web_search` and
 
 [简体中文](docs/start.zh.md) · [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart)
 
-## Install
+## Android with DSH Go
+
+In DSH Go 2.3.3, start the phone engine. For a local build, save the plugin
+`.tgz` to Downloads and use **Settings → Plugins → Import from local file**.
+Open **All features → Set up Parallel** or the panel in **Plugins → Parallel**.
+
+Choose **Use for search** to keep your current fetch provider. You can also
+select **Use for fetch** or **Use for both**. **Undo** restores the last
+change, even after restarting, while the affected tools still use Parallel.
+
+**Test search** sends the fixed query `Parallel MCP quickstart site:docs.parallel.ai`
+and a random session ID directly to Parallel. It checks for the guide in the
+sources without changing providers or starting a chat. It skips the request
+if a key or account is connected. **Open guide** opens the public quickstart.
+
+## Install on Web or Desktop
 
 Use DeepSeek Harness `0.4.0-rc.2` or a later `0.4.0` build. The plugin also
 supports `0.3.0` builds starting with `0.3.0-rc.2`.

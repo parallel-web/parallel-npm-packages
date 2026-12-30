@@ -1,3 +1,7 @@
+## Android
+
+In DSH Go, open **All features → Set up Parallel**. Tap **Use for search** to keep your fetch provider. **Test search** checks for the public MCP quickstart without a key or a chat. **Undo** can restore the last change after a restart.
+
 ## Choose your web tools
 
 Select **Set up Parallel** above. Choose **Both**, **Search only** or **Fetch only** to change this profile. **Keep current** leaves your providers alone. **Undo** restores the last change while the dialog is open.

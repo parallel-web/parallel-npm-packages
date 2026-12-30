@@ -1,7 +1,7 @@
 {
   "name": "@parallel-web/dsh-web-search",
   "description": "Parallel for DeepSeek Harness. Search, read, research, make decisions and monitor the web.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "Parallel Web",
   "license": "MIT",
   "type": "module",
@@ -63,6 +63,27 @@
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
         "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": "Parallel",
+    "icon": "search",
+    "contributes": {
+      "panels": [
+        {
+          "id": "setup",
+          "title": {
+            "en": "Set up Parallel",
+            "zh": "设置 Parallel"
+          },
+          "icon": "settings",
+          "placement": [
+            "plugin",
+            "features"
+          ]
+        }
       ]
     }
   },
