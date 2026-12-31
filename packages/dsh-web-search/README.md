@@ -41,10 +41,17 @@ To test a [local build](CONTRIBUTING.md#verify-the-packed-artifact), replace
 
 ## Select Parallel
 
-Open **Plugins → Parallel → Set up Parallel** in Web or Desktop. Installation
-keeps your profile settings. Choose **Both**, **Search only**, **Fetch only**
-or **Keep current**. Changing one tool preserves the other. Use **Undo**
-before closing or restore the previous choices in **Plugins → Web search and fetch**.
+Installation keeps your providers. On your first visit to **Plugins → Parallel**,
+choose **Use Parallel for search** to route future `web_search` queries to
+Parallel and leave Fetch alone. **Keep current** closes setup without a change.
+Neither button sends a query. Searches send the query and a random session ID.
+Free limits apply when signed out. Keys and connected accounts may incur charges.
+
+Use **Undo** before closing setup. Harness saves your selection across restarts.
+The client remembers only that it showed the prompt. To change providers later,
+reopen **Set up Parallel** for search, **Fetch only** or **Both**, or restore
+your previous provider in **Plugins → Web search and fetch**. Open setup
+manually if local storage is unavailable.
 
 **Test with docs.parallel.ai** runs a command in the current chat. It sends the
 public MCP quickstart URL and a random session ID to Parallel and checks for

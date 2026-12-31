@@ -4,7 +4,9 @@ In DSH Go, open **All features → Set up Parallel**. Tap **Use for search** to 
 
 ## Choose your web tools
 
-Select **Set up Parallel** above. Choose **Both**, **Search only** or **Fetch only** to change this profile. **Keep current** leaves your providers alone. **Undo** restores the last change while the dialog is open.
+On your first visit, choose **Use Parallel for search** to send future native search queries and a random session ID to Parallel. Fetch stays unchanged. **Keep current** closes setup without changing providers. Neither choice runs a search.
+
+Use **Undo** before closing setup. Harness saves your selection across restarts. To change it later, open **Set up Parallel** or restore your previous provider in **Web search and fetch**.
 
 Try **Test with docs.parallel.ai** while signed out. It reads the public MCP guide directly, even if your chat uses other providers. No model call or sign-in needed.
 
