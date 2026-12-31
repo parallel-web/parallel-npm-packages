@@ -5,6 +5,7 @@ globalThis.__ModuleLoader__.load({
   factory(require) {
     const {
       createElement: h,
+      useEffect,
       useState,
       useSyncExternalStore,
     } = require('react');
@@ -16,6 +17,9 @@ globalThis.__ModuleLoader__.load({
     function apply(ctx) {
       const { settings, web } = ctx.remote;
       const locale = ctx.locale;
+      // Browser storage spans Harness profiles. Only the prompt flag belongs here.
+      const seen = '@parallel-web/dsh-web-search:setup-seen';
+
       function Setup() {
         const zh =
           useSyncExternalStore(
@@ -31,10 +35,24 @@ globalThis.__ModuleLoader__.load({
         const title = t('Set up Parallel', '设置 Parallel');
         const fields = ['searchProvider', 'fetchProvider'];
         const close = () => {
-          if (!busy) show(false);
+          if (busy) return;
+          remember();
+          show(false);
         };
 
-        async function refresh(ops) {
+        // This component mounts only on the enabled bundle's detail page.
+        useEffect(() => {
+          try {
+            if (globalThis.localStorage.getItem(seen)) return;
+          } catch {
+            return; // Manual setup is still available without storage.
+          }
+          const controller = new AbortController();
+          void refresh(undefined, controller.signal);
+          return () => controller.abort();
+        }, []);
+
+        async function refresh(ops, firstVisit) {
           setBusy(true);
           report('');
           try {
@@ -51,9 +69,26 @@ globalThis.__ModuleLoader__.load({
               read.value.namespaces.find((row) => row.ns === ns);
             const current = find('web');
             if (!current) throw new Error();
-            const value = current.value;
+            const { value, user = {} } = current;
+            if (firstVisit) {
+              if (
+                firstVisit.aborted ||
+                read.value.writable === false ||
+                value.searchProvider === 'parallel' ||
+                !list.value.search.some((p) => p.id === 'parallel')
+              )
+                return;
+              try {
+                globalThis.localStorage.setItem(seen, '1');
+              } catch {
+                return;
+              }
+              show(true);
+            }
             setData({
               value,
+              user,
+              writable: read.value.writable,
               revision: current.revision,
               providers: list.value,
               force:
@@ -62,7 +97,9 @@ globalThis.__ModuleLoader__.load({
             if (ops) {
               if (
                 !ops.every(
-                  ({ path: [key], value: expected }) => value[key] === expected
+                  ({ path: [key], value: expected }) =>
+                    user[key] === expected &&
+                    (expected === undefined || value[key] === expected)
                 )
               ) {
                 remember();
@@ -77,7 +114,7 @@ globalThis.__ModuleLoader__.load({
                   ops === undo
                     ? undefined
                     : ops.map(({ path }) => {
-                        const previous = data.value[path[0]];
+                        const previous = data.user[path[0]];
                         return previous === undefined
                           ? { op: 'unset', path }
                           : { op: 'set', path, value: previous };
@@ -85,8 +122,8 @@ globalThis.__ModuleLoader__.load({
                 );
                 report(
                   t(
-                    'Saved. You can change providers under Web search and fetch.',
-                    '已保存。可在“网页搜索与获取”中更改服务。'
+                    'Saved. To restore a provider later, open Web search and fetch.',
+                    '已保存。之后可在“网页搜索与获取”中恢复原服务。'
                   )
                 );
               }
@@ -101,7 +138,7 @@ globalThis.__ModuleLoader__.load({
               )
             );
           } finally {
-            setBusy(false);
+            if (!firstVisit?.aborted) setBusy(false);
           }
         }
 
@@ -132,11 +169,11 @@ globalThis.__ModuleLoader__.load({
           }
         }
 
-        const button = (text, action, disabled = false) =>
+        const button = (text, action, disabled = false, variant = 'outline') =>
           h(
             Button,
             {
-              variant: 'outline',
+              variant,
               size: 'sm',
               disabled: busy || disabled,
               onClick: action,
@@ -159,9 +196,11 @@ globalThis.__ModuleLoader__.load({
                   value: 'parallel',
                 }))
               ),
-            !changes.length ||
+            data.writable === false ||
+              !changes.length ||
               indices.some((i) => !has(i, 'parallel')) ||
-              (data.force && changes.includes(1))
+              (data.force && changes.includes(1)),
+            indices.length === 1 && indices[0] === 0 ? 'primary' : 'outline'
           );
         }
         return h(
@@ -203,10 +242,20 @@ globalThis.__ModuleLoader__.load({
                     'div',
                     null,
                     t(
-                      'Choose which tools use Parallel. Keys and connected accounts may incur charges.',
-                      '选择此配置中要更改的工具。使用密钥或已连接的账号可能产生费用。'
+                      'For native search, Parallel receives future queries and a random session ID. Fetch stays unchanged unless you select it too, which sends URLs. Free with limits when signed out. Keys and connected accounts may incur charges.',
+                      '启用原生搜索后，Parallel 将收到后续搜索词和随机会话 ID。网页获取服务保持不变，除非您也选择用 Parallel 获取网页并发送网址。未登录时有免费额度，使用密钥或已连接的账号可能产生费用。'
                     )
                   ),
+                  undo?.length === 1 &&
+                    undo[0].path[0] === 'searchProvider' &&
+                    h(
+                      'div',
+                      null,
+                      t(
+                        'Undo before closing to restore search to ',
+                        '关闭窗口前可撤销并恢复搜索服务：'
+                      ) + (undo[0].value ?? t('profile defaults', '配置默认值'))
+                    ),
                   data.force &&
                     h(
                       'strong',
@@ -219,12 +268,23 @@ globalThis.__ModuleLoader__.load({
                   h(
                     'div',
                     { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
-                    choose(t('Both', '两者都用'), 0, 1),
-                    choose(t('Search only', '仅更改搜索'), 0),
-                    choose(t('Fetch only', '仅更改网页获取'), 1),
+                    choose(
+                      t('Use Parallel for search', '使用 Parallel 搜索'),
+                      0
+                    ),
                     undo
-                      ? button(t('Undo', '撤销'), () => refresh(undo))
+                      ? button(
+                          t('Undo', '撤销'),
+                          () => refresh(undo),
+                          data.writable === false
+                        )
                       : button(t('Keep current', '保持不变'), close)
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: 8 } },
+                    choose(t('Fetch only', '仅更改网页获取'), 1),
+                    choose(t('Both', '两者都用'), 0, 1)
                   ),
                   h(
                     'div',
