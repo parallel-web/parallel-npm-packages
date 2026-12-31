@@ -1,7 +1,7 @@
 {
   "name": "@parallel-web/dsh-web-search",
   "description": "Parallel for DeepSeek Harness. Search, read, research, make decisions and monitor the web.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "author": "Parallel Web",
   "license": "MIT",
   "type": "module",
