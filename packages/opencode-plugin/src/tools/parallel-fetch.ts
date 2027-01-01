@@ -14,6 +14,14 @@ const objectiveDescription = `(optional, recommended) Self-contained, specific n
 const searchQueriesDescription = `(optional) 1-5 concise keyword search queries of 3-6 words each (max 200 characters), used together with the objective to focus extraction. Prefer 2-3 diverse queries. NEVER write full sentences, instructions, or use site: operators.`;
 
 const input = z.object({
+  session_id: z
+    .string()
+    .min(1)
+    .max(1000)
+    .optional()
+    .describe(
+      'Reuse the session_id from a related Parallel result. Omit it for a new task.'
+    ),
   urls: z.array(z.string()).describe(urlsDescription),
   objective: z.string().optional().describe(objectiveDescription),
   search_queries: z
@@ -35,6 +43,7 @@ export function createParallelFetchTool(getApiKey: GetApiKey) {
           urls: args.urls,
           objective: args.objective,
           search_queries: args.search_queries,
+          session_id: args.session_id,
         });
         return { content: JSON.stringify(result, null, 2) };
       } catch (error) {
